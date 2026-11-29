@@ -1,0 +1,289 @@
+import * as THREE from 'three';
+import { ComicComposer, lightU } from './comic.js';
+import { World } from './world.js';
+import { Player } from './player.js';
+import { Swarm } from './bots.js';
+import { FX } from './fx.js';
+import { initAudio, startMusic, toggleMute, musicPlaying, sfx, isAudioStarted } from './audio.js';
+
+const params = new URLSearchParams(location.search);
+const TEST = params.has('test') || params.get('q') === 'low';
+const START_QUALITY = params.get('q') === 'low' ? 0 : params.get('q') === 'high' ? 2 : 1;
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: false, powerPreference: 'high-performance',
+});
+renderer.setClearColor(0x050507, 1);
+renderer.autoClear = true;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0b0b0e, 0.012);
+
+const viewScene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(95, 1, 0.12, 120);
+const cineCam = new THREE.PerspectiveCamera(62, 1, 0.2, 120);
+const viewCam = new THREE.PerspectiveCamera(70, 1, 0.05, 4);
+
+const world = new World(scene);
+const composer = new ComicComposer(renderer, scene, camera, viewScene, viewCam);
+const fx = new FX(scene, composer);
+const player = new Player(camera, viewScene, world, fx);
+const swarm = new Swarm(scene, world, fx);
+player._botsHit = (o, d, r, rad) => swarm.hits(o, d, r, rad);
+player._boltBot = (o, d, r) => swarm.boltHit(o, d, r);
+
+initAudio();
+
+let mode = 'title'; // title, play, pause, dead
+let quality = START_QUALITY;
+let pr = quality === 0 ? 0.55 : quality === 1 ? 0.75 : Math.min(1, window.devicePixelRatio || 1);
+let time = 0, acc = 0, frames = 0, fps = 60, fpsT = 0, fpsN = 0;
+let last = performance.now();
+let lockWanted = false;
+const lookFallback = TEST;
+
+function setSize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h, false);
+  const aspect = w / Math.max(1, h);
+  camera.aspect = cineCam.aspect = viewCam.aspect = aspect;
+  viewCam.fov = 70;
+  camera.updateProjectionMatrix();
+  cineCam.updateProjectionMatrix();
+  viewCam.updateProjectionMatrix();
+  composer.setSize(w, h, pr);
+  composer.setQuality(quality);
+  world.setRainCount(quality === 0 ? 280 : quality === 1 ? 550 : 900);
+}
+window.addEventListener('resize', setSize);
+setSize();
+
+function show(id) {
+  for (const s of ['title', 'pause', 'dead']) {
+    document.getElementById(s).classList.toggle('off', s !== id);
+  }
+  document.body.classList.toggle('menu', id !== null);
+  document.getElementById('hud').classList.toggle('on', id === null && mode === 'play');
+}
+
+function startGame(fresh) {
+  startMusic();
+  if (fresh) {
+    player.reset();
+    swarm.reset();
+    swarm.spawnWave();
+  }
+  mode = 'play';
+  show(null);
+  lockWanted = true;
+  requestLock();
+}
+
+function requestLock() {
+  if (lookFallback) return;
+  if (document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock?.();
+  }
+}
+
+function die() {
+  mode = 'dead';
+  lockWanted = false;
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  document.getElementById('deadSub').textContent =
+    'WAVE ' + swarm.wave + '   KILLS ' + swarm.kills;
+  show('dead');
+}
+
+function pause() {
+  if (mode !== 'play') return;
+  mode = 'pause';
+  lockWanted = false;
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  show('pause');
+}
+
+function resume() {
+  if (mode !== 'pause') return;
+  startMusic();
+  mode = 'play';
+  show(null);
+  lockWanted = true;
+  requestLock();
+}
+
+// ----- input -----
+const muteBtn = document.getElementById('mute');
+muteBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); sfx.click(); });
+
+document.addEventListener('keydown', (e) => {
+  if (e.repeat && (e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Digit1' || e.code === 'Digit2')) return;
+  if (e.code === 'KeyM') { toggleMute(); return; }
+  if (e.code === 'Escape') {
+    if (mode === 'play') pause();
+    else if (mode === 'pause') resume();
+    return;
+  }
+  if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) { startGame(true); return; }
+  if (mode === 'pause' && e.code === 'Enter') { resume(); return; }
+  if (mode === 'dead' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { startGame(true); return; }
+  if (mode !== 'play' || player.dead) return;
+  player.keys.add(e.code);
+  if (e.code === 'Space') { e.preventDefault(); player.jumpPressed(); }
+  if (e.code === 'Digit1') player.setWeapon(1);
+  if (e.code === 'Digit2') player.setWeapon(2);
+});
+document.addEventListener('keyup', (e) => { player.keys.delete(e.code); });
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  if (mode === 'title') { startGame(true); return; }
+  if (mode === 'pause') { resume(); return; }
+  if (mode === 'dead') { startGame(true); return; }
+  if (mode === 'play') {
+    if (!lookFallback && document.pointerLockElement !== canvas) requestLock();
+    player.mouseDown = true;
+  }
+});
+window.addEventListener('mouseup', (e) => { if (e.button === 0) player.mouseDown = false; });
+window.addEventListener('blur', () => { player.keys.clear(); player.mouseDown = false; });
+
+document.addEventListener('mousemove', (e) => {
+  if (mode !== 'play' || player.dead) return;
+  if (document.pointerLockElement === canvas) {
+    player.look(e.movementX, e.movementY);
+  } else if (lookFallback && (e.buttons & 1 || TEST)) {
+    // test / no-lock fallback: moving the mouse looks (always in ?test=1)
+    player.look(e.movementX, e.movementY);
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  if (mode === 'play' && lockWanted && document.pointerLockElement !== canvas && !lookFallback) {
+    // escaped pointer lock — pause
+    pause();
+  }
+});
+
+document.addEventListener('wheel', (e) => {
+  if (mode !== 'play') return;
+  e.preventDefault();
+  player.setWeapon(e.deltaY > 0 ? 2 : 1);
+}, { passive: false });
+
+document.getElementById('title').addEventListener('click', () => startGame(true));
+document.getElementById('pause').addEventListener('click', () => resume());
+document.getElementById('dead').addEventListener('click', () => startGame(true));
+
+// ----- HUD -----
+function hud() {
+  const hp = Math.max(0, player.hp);
+  document.getElementById('hpVal').textContent = String(Math.round(hp));
+  document.getElementById('hpBar').querySelector('i').style.transform = `scaleX(${hp / 100})`;
+  document.getElementById('hpBar').classList.toggle('low', hp <= 30);
+  document.getElementById('arVal').textContent = String(Math.round(player.armor));
+  document.getElementById('arBar').querySelector('i').style.transform = `scaleX(${player.armor / 100})`;
+  document.getElementById('amVal').textContent = String(player.ammo);
+  document.getElementById('amBar').querySelector('i').style.transform = `scaleX(${player.ammo / player.maxAmmo})`;
+  document.getElementById('swBar').querySelector('i').style.transform = `scaleX(${swarm.meter / 100})`;
+  document.getElementById('swBar').classList.toggle('hot', swarm.meter >= 70);
+  document.getElementById('wvLbl').textContent = 'WAVE ' + Math.max(1, swarm.wave);
+}
+
+// ----- quality -----
+function tuneQuality() {
+  if (params.get('q')) return; // locked by query
+  if (fps < 42 && quality > 0) {
+    quality--;
+    pr = quality === 0 ? 0.5 : 0.7;
+    setSize();
+  } else if (fps > 72 && quality < 2) {
+    quality++;
+    pr = quality === 2 ? Math.min(1, window.devicePixelRatio || 1) : 0.75;
+    setSize();
+  }
+}
+
+// ----- cine camera on title -----
+function updateCine(t) {
+  const r = 13.5;
+  const a = 0.7 + t * 0.1;
+  cineCam.position.set(Math.cos(a) * r, 5.8 + Math.sin(t * 0.25) * 0.5, Math.sin(a) * r);
+  cineCam.lookAt(0, 1.4, 0);
+}
+
+// ----- loop -----
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05;
+  time += dt;
+  frames++;
+  lightU.uTime.value = time;
+  fpsT += dt; fpsN++;
+  if (fpsT >= 0.5) {
+    fps = fpsN / fpsT;
+    fpsT = 0; fpsN = 0;
+    const fpsEl = document.getElementById('fps');
+    if (params.has('debug')) fpsEl.textContent = fps.toFixed(0) + ' FPS  Q' + (quality + 1);
+    else fpsEl.textContent = '';
+    if (frames > 40) tuneQuality();
+  }
+
+  world.update(dt, time);
+  fx.update(dt);
+
+  if (mode === 'play') {
+    player.update(dt);
+    swarm.update(dt, player);
+    hud();
+    if (player.dead && mode === 'play') die();
+    viewCam.fov = Math.max(60, camera.fov - 22);
+    viewCam.updateProjectionMatrix();
+    composer.camera = camera;
+    composer.viewScene = viewScene;
+    composer.viewCam = viewCam;
+    composer.render(dt);
+  } else {
+    // still simulate a little rain / banners, orbit cam, no viewmodel
+    updateCine(time);
+    composer.camera = cineCam;
+    composer.viewScene = null;
+    composer.render(dt);
+  }
+}
+
+// ----- debug API for Playwright -----
+window.__dbg = {
+  snapshot() {
+    return {
+      mode, frames, fps, time, quality,
+      music: musicPlaying(), muted: false,
+      swarm: swarm.meter, wave: swarm.wave, kills: swarm.kills,
+      bots: swarm.snapshot(),
+      p: player.snapshot(),
+      pads: world.pads.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z })),
+      pickups: world.pickups.map((p) => ({ kind: p.kind, alive: p.alive, x: p.pos.x, y: p.pos.y, z: p.pos.z })),
+      lightning: composer.flash,
+    };
+  },
+  look(dx, dy) { player.look(dx, dy); },
+  lightning() { fx.lightning(); },
+  start() { if (mode === 'title' || mode === 'dead') startGame(true); if (mode === 'pause') resume(); },
+  pause() { pause(); },
+  setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); },
+  setWeapon(n) { player.setWeapon(n); },
+  god(on) { player.invuln = on === false ? 0 : 999; },
+  hurt(n) { return player.hurt(n ?? 20); },
+  setSwarm(v) { swarm.meter = Math.max(0, Math.min(100, v)); },
+  ammo(n) { player.ammo = n; },
+};
+window.__ready = true;
+
+show('title');
+requestAnimationFrame(frame);

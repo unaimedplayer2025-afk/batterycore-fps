@@ -1,0 +1,35 @@
+# BATTERYCORE FPS — TODO
+
+## Phase 1 — Courtyard vertical slice (CURRENT)
+
+- [x] Design doc and this phase list
+- [x] Sin City look: toon shading, ink outlines (depth + normals Sobel), color isolation, rain, lightning silhouettes, paper grain
+- [x] Courtyard arena: walls, pillars, ramps, raised walkway, 2 jump pads, cross banners, health/armor pickups
+- [x] Quake-style movement: pointer lock, mouse look, WASD, jump, air control, strafe-jump, weapon bob, landing dip
+- [x] Lightning sword (slash + charged lunge) and battery gun (rapid blue bolts, ink impacts)
+- [x] Spider bot waves with procedural legs, ink-death bursts, SWARM meter and warning (no dragon)
+- [x] Comic HUD, title / pause / death / restart
+- [x] Battle track + mute, synthesized SFX (no Wadget)
+- [x] Auto quality scaling, ~60fps target
+- [x] Playwright pass on the live URL, screenshots in shots/
+- [x] Publish to GitHub Pages at /batterycore-fps/
+
+## Phase 2 — Cave arena and more combat
+
+- [ ] Crystal cave arena with bridges and vertical routes
+- [ ] Arc rocket (splash + rocket jump)
+- [ ] Overcharge blast
+- [ ] Armored / larger bots
+- [ ] Ammo and armor route polish
+
+## Phase 3 — Harbor
+
+- [ ] Stormy harbor arena with docks and ships
+- [ ] Raiders with shields
+- [ ] Difficulty curve across the three arenas
+
+## Phase 4 — Dragon
+
+- [ ] Swarm-merge comic transition when the meter fills
+- [ ] Dragon boss: fire sweeps, weak points, bot waves
+- [ ] Win / lose screens for a full run

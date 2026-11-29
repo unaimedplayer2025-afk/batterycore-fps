@@ -1,0 +1,64 @@
+# BATTERYCORE FPS — Design
+
+A browser first-person shooter with a Quake 3 feel and a Sin City comic-book look.
+You are the lead Battery Knight. SpaceNet's spider bots are swarming to merge into the dragon. Stop them before they do.
+
+This document is the approved plan, scoped by phase. Phase 1 is the only built slice right now: one playable courtyard so the look and feel can be judged before more arenas, weapons, or the boss are added.
+
+## Look
+
+A graphic-novel style throughout, not painted realism and not smooth PBR.
+
+- Thick black ink outlines on everything (post-process Sobel on depth and normals, plus inverted-hull outlines on bots, pickups, and viewmodels).
+- Flat 2–3 band toon shading. Deep blacks, bright whites, almost no mid-grey gradients.
+- Only three accent colors: **red** (bot eyes, fire, damage), **blue** (battery glow, bolts, lightning, HUD), **white** (ink-splat hits). Everything else is black and white.
+- Slanted rain, lightning flashes that briefly turn the scene into white silhouettes with black outlines, and a light paper grain.
+- John's art and video are the mood reference, not in-game textures. Real-time 3D will not match the paintings' detail.
+
+## Feel
+
+Quake 3 speed. Fast running and strafing, jump pads, air control, and bunny-hop / strafe-jump acceleration. Weapon bob and a landing camera dip. No slow cover shooting. Rocket jumping is deferred unless it falls out of the arc rocket later.
+
+## Weapons
+
+1. Lightning sword (key 1) — fast melee slash with a white ink arc; hold fire for a charged lunge.
+2. Battery gun (key 2) — blue rapid-fire bolts, muzzle flash, ink-splat impacts.
+3. Arc rocket (later) — splash launcher, rocket jumps.
+4. Overcharge (later) — meter blast that fries nearby bots.
+
+Phase 1 ships 1 and 2 only. Viewmodels are simple stylized meshes that read with the outlines.
+
+## Enemies
+
+Low-poly spider bots: round metal bodies, red glowing eyes, 6–8 procedurally animated legs. They skitter, circle, and leap. On death they burst into black ink and a few red sparks.
+
+**SWARM meter:** bots that stay alive too long slowly fill it; kills drain it. When it runs high, a warning reads THE SWARM GROWS. The dragon transformation is not in Phase 1.
+
+## Arenas
+
+Compact Quake-style loops, not big realistic spaces.
+
+1. **Phase 1 — Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, health and armor pickups on bobbing pads.
+2. Later — crystal cave with bridges.
+3. Later — stormy harbor with docks and ships.
+
+## Dragon boss (later)
+
+After the harbor, the swarm merges in a comic-style transition. Fire sweeps to rocket-jump over, glowing weak points, and bot waves. This is expected to be the roughest part.
+
+## Audio
+
+John's battle track is the music (starts on first interaction, M mutes). Punchy synthesized weapon and impact sounds. Never the Wadget soundtrack.
+
+## What this will not be
+
+- It will not look like John's paintings. It will look like a 3D game wearing a Sin City filter.
+- Bots will not be as ornate as the painted orbs.
+- There is no story mode and, in Phase 1, no dragon.
+- Synthesized sound effects are simple.
+
+## Build order
+
+1. Playable courtyard with the comic look, movement, two weapons, bots, swarm meter, HUD, and music. **You are here.**
+2. Other arenas and the remaining weapons.
+3. Dragon boss and the swarm-to-dragon transition.

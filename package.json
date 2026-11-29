@@ -1,0 +1,14 @@
+{
+  "name": "batterycore-fps",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BATTERYCORE FPS — Sin City comic first-person shooter (Phase 1 courtyard)",
+  "scripts": {
+    "start": "python3 -m http.server 8844 --bind 127.0.0.1",
+    "test": "node tools/play-tests.js http://127.0.0.1:8844/index.html"
+  },
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "playwright-core": "^1.64.1"
+  }
+}
