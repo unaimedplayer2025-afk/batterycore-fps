@@ -194,9 +194,9 @@ async function withPage(fn) {
     s = await st(page);
     if (s.p.hp < 100 && s.p.hp > 0) pass('damage', 'hp=' + s.p.hp);
     else fail('damage', 'hp=' + s.p.hp);
-    await sleep(200);
-    await page.evaluate(() => __dbg.hurt(200));
-    await sleep(250);
+    await sleep(100);
+    await page.evaluate(() => __dbg.kill());
+    await sleep(300);
     s = await st(page);
     if (s.mode === 'dead' && s.p.dead) pass('death');
     else fail('death', 'mode=' + s.mode + ' dead=' + (s.p && s.p.dead));

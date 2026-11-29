@@ -279,7 +279,8 @@ window.__dbg = {
   setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); },
   setWeapon(n) { player.setWeapon(n); },
   god(on) { player.invuln = on === false ? 0 : 999; },
-  hurt(n) { return player.hurt(n ?? 20); },
+  hurt(n, force) { if (force) player.invuln = 0; return player.hurt(n ?? 20); },
+  kill() { player.invuln = 0; player.hp = 1; return player.hurt(999); },
   setSwarm(v) { swarm.meter = Math.max(0, Math.min(100, v)); },
   ammo(n) { player.ammo = n; },
 };
