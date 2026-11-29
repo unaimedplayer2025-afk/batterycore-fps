@@ -5,6 +5,7 @@ import { Player } from './player.js';
 import { Swarm } from './bots.js';
 import { FX } from './fx.js';
 import { initAudio, startMusic, toggleMute, musicPlaying, sfx, isAudioStarted } from './audio.js';
+import { loadWeaponModels } from './weapons.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('q') === 'low';
@@ -34,6 +35,8 @@ const player = new Player(camera, viewScene, world, fx);
 const swarm = new Swarm(scene, world, fx);
 player._botsHit = (o, d, r, rad) => swarm.hits(o, d, r, rad);
 player._boltBot = (o, d, r) => swarm.boltHit(o, d, r);
+player._blastBots = (o, rad, dmg, kn) => swarm.blast(o, rad, dmg, kn);
+loadWeaponModels().then((models) => player.attachModels(models)).catch((e) => console.warn('weapon models', e));
 
 initAudio();
 
@@ -121,7 +124,7 @@ const muteBtn = document.getElementById('mute');
 muteBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); sfx.click(); });
 
 document.addEventListener('keydown', (e) => {
-  if (e.repeat && (e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Digit1' || e.code === 'Digit2')) return;
+  if (e.repeat && (e.code === 'KeyM' || e.code === 'Escape' || e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) return;
   if (e.code === 'KeyM') { toggleMute(); return; }
   if (e.code === 'Escape') {
     if (mode === 'play') pause();
@@ -136,6 +139,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); player.jumpPressed(); }
   if (e.code === 'Digit1') player.setWeapon(1);
   if (e.code === 'Digit2') player.setWeapon(2);
+  if (e.code === 'Digit3') player.setWeapon(3);
 });
 document.addEventListener('keyup', (e) => { player.keys.delete(e.code); });
 
@@ -172,7 +176,8 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('wheel', (e) => {
   if (mode !== 'play') return;
   e.preventDefault();
-  player.setWeapon(e.deltaY > 0 ? 2 : 1);
+  const next = ((player.weapon - 1 + (e.deltaY > 0 ? 1 : -1) + 3) % 3) + 1;
+  player.setWeapon(next);
 }, { passive: false });
 
 document.getElementById('title').addEventListener('click', () => startGame(true));
@@ -187,8 +192,10 @@ function hud() {
   document.getElementById('hpBar').classList.toggle('low', hp <= 30);
   document.getElementById('arVal').textContent = String(Math.round(player.armor));
   document.getElementById('arBar').querySelector('i').style.transform = `scaleX(${player.armor / 100})`;
-  document.getElementById('amVal').textContent = String(player.ammo);
-  document.getElementById('amBar').querySelector('i').style.transform = `scaleX(${player.ammo / player.maxAmmo})`;
+  const ammo = player.currentAmmo();
+  const maxA = player.currentMaxAmmo();
+  document.getElementById('amVal').textContent = ammo < 0 ? '∞' : String(ammo);
+  document.getElementById('amBar').querySelector('i').style.transform = `scaleX(${ammo < 0 ? 1 : ammo / maxA})`;
   document.getElementById('swBar').querySelector('i').style.transform = `scaleX(${swarm.meter / 100})`;
   document.getElementById('swBar').classList.toggle('hot', swarm.meter >= 70);
   document.getElementById('wvLbl').textContent = 'WAVE ' + Math.max(1, swarm.wave);
@@ -276,13 +283,14 @@ window.__dbg = {
   lightning() { fx.lightning(); },
   start() { if (mode === 'title' || mode === 'dead') startGame(true); if (mode === 'pause') resume(); },
   pause() { pause(); },
-  setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); },
+  setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.onGround = true; },
   setWeapon(n) { player.setWeapon(n); },
   god(on) { player.invuln = on === false ? 0 : 999; },
   hurt(n, force) { if (force) player.invuln = 0; return player.hurt(n ?? 20); },
   kill() { player.invuln = 0; player.hp = 1; return player.hurt(999); },
   setSwarm(v) { swarm.meter = Math.max(0, Math.min(100, v)); },
-  ammo(n) { player.ammo = n; },
+  ammo(n) { if (player.weapon === 1) player.rockets = n; else player.cells = n; },
+  rockets(n) { player.rockets = n; },
 };
 window.__ready = true;
 

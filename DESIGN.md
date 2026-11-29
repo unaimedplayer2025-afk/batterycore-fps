@@ -17,16 +17,17 @@ A graphic-novel style throughout, not painted realism and not smooth PBR.
 
 ## Feel
 
-Quake 3 speed. Fast running and strafing, jump pads, air control, and bunny-hop / strafe-jump acceleration. Weapon bob and a landing camera dip. No slow cover shooting. Rocket jumping is deferred unless it falls out of the arc rocket later.
+Quake 3 speed. Fast running and strafing, jump pads, air control, and bunny-hop / strafe-jump acceleration. Weapon bob and a landing camera dip. No slow cover shooting. The rocket launcher supports splash knockback and rocket jumps.
 
 ## Weapons
 
-1. Lightning sword (key 1) — fast melee slash with a white ink arc; hold fire for a charged lunge.
-2. Battery gun (key 2) — blue rapid-fire bolts, muzzle flash, ink-splat impacts.
-3. Arc rocket (later) — splash launcher, rocket jumps.
+1. Rocket launcher (key 1, starting weapon) — slow visible rockets, splash damage, knockback, and rocket jumps.
+2. Lightning sword (key 2) — fast melee slash with a white ink arc; hold fire for a charged lunge.
+3. Battery gun (key 3) — blue rapid-fire bolts, muzzle flash, ink-splat impacts.
 4. Overcharge (later) — meter blast that fries nearby bots.
 
-Phase 1 ships 1 and 2 only. Viewmodels are simple stylized meshes that read with the outlines.
+Phase 1 ships the launcher, the sword, and the battery gun. The launcher and rifle viewmodels are restyled CC0 meshes; the sword is original.
+
 
 ## Enemies
 
@@ -59,6 +60,6 @@ John's battle track is the music (starts on first interaction, M mutes). Punchy 
 
 ## Build order
 
-1. Playable courtyard with the comic look, movement, two weapons, bots, swarm meter, HUD, and music. **You are here.**
+1. Playable courtyard with the comic look, movement, rocket launcher, sword, battery gun, bots, swarm meter, HUD, and music. **You are here.**
 2. Other arenas and the remaining weapons.
 3. Dragon boss and the swarm-to-dragon transition.

@@ -14,8 +14,10 @@ A browser first-person shooter with a Quake 3 feel and a Sin City comic look. Yo
 | Mouse | Look |
 | Left mouse | Fire (tap the sword to slash, hold to charge a lunge) |
 | Space | Jump |
-| 1 | Lightning sword |
-| 2 | Battery gun |
+| 1 | Rocket launcher (starting weapon) |
+| 2 | Lightning sword |
+| 3 | Battery gun |
+| Jump + fire down | Rocket jump |
 | Esc | Pause |
 | M | Mute music |
 | Click | Start / resume / restart |

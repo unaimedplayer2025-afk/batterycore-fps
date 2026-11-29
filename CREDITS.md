@@ -12,7 +12,12 @@
 
 ## Assets
 
-Phase 1 uses no third-party 3D models or textures. Arena surfaces, banners, ink blot decals, and paper grain are generated at runtime. Spider bots and viewmodels are original low-poly meshes.
+Arena surfaces, banners, ink blot decals, paper grain, the lightning sword, rockets, and spider bots are generated at runtime.
+
+Viewmodels:
+- Rocket launcher — [Rocket Launcher](https://poly.pizza/m/GCqUvqleqN) by [Quaternius](https://quaternius.com/), CC0 1.0, restyled with BatteryCore toon materials and a blue cell.
+- Battery gun — [Scifi Assault Rifle](https://poly.pizza/m/JqdHbURERk) by Quaternius, CC0 1.0, restyled the same way.
+
 
 Battle music (`audio/battle.mp3`, `audio/battle.ogg`) is John's track, used with his permission.
 

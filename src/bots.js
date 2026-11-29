@@ -324,6 +324,21 @@ export class Swarm {
     return out;
   }
 
+  blast(origin, radius, dmg, knock) {
+    for (const b of this.bots) {
+      if (!b.alive) continue;
+      const d = b.pos.distanceTo(origin);
+      if (d > radius + b.radius) continue;
+      const falloff = Math.max(0.08, 1 - d / (radius + b.radius));
+      const dir = b.pos.clone().sub(origin);
+      if (dir.lengthSq() < 0.0001) dir.set(0, 1, 0);
+      else dir.normalize();
+      dir.y = Math.max(dir.y, 0.45);
+      dir.normalize();
+      b.hurt(dmg * falloff, dir, knock * falloff);
+    }
+  }
+
   boltHit(origin, dir, range) {
     let best = range, bot = null, point = null;
     for (const b of this.bots) {

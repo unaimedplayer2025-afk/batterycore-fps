@@ -12,6 +12,8 @@ export class FX {
     this.nextFlash = 4 + Math.random() * 5;
     this.flashing = 0;
     this.thunderDelay = -1;
+    this.shake = 0;
+    this.rings = [];
   }
 
   update(dt) {
@@ -43,6 +45,22 @@ export class FX {
         this.parts.splice(i, 1);
       }
     }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.life -= dt;
+      const k = 1 - Math.max(0, r.life / r.max);
+      const s = r.start + k * r.grow;
+      r.mesh.scale.set(s, s, s);
+      r.mesh.material.opacity = Math.max(0, r.life / r.max) * 0.9;
+      r.mesh.rotation.z += dt * 1.2;
+      if (r.life <= 0) {
+        this.scene.remove(r.mesh);
+        r.mesh.geometry.dispose();
+        r.mesh.material.dispose();
+        this.rings.splice(i, 1);
+      }
+    }
+    this.shake = Math.max(0, this.shake - dt * 2.4);
     for (let i = this.arcs.length - 1; i >= 0; i--) {
       const a = this.arcs[i];
       a.life -= dt;
@@ -139,5 +157,100 @@ export class FX {
     this.inkBurst(pos, 0x000000, 8);
     this.sparks(pos, 0xe10600, 8);
     sfx.botDie();
+  }
+
+  // Comic rocket explosion: ink burst, red-orange core, shockwave ring, debris, shake.
+  explode(pos) {
+    this.inkBurst(pos, 0x111111, 22);
+    this.inkBurst(pos, 0xffffff, 14);
+    this.sparks(pos, 0xe10600, 12);
+    this.sparks(pos, 0xff6a20, 8);
+
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xff3a12, transparent: true, depthWrite: false })
+    );
+    core.position.copy(pos);
+    this.scene.add(core);
+    this.parts.push({ mesh: core, vel: new THREE.Vector3(), life: 0.22, max: 0.22, base: 1.6 });
+
+    const core2 = new THREE.Mesh(
+      new THREE.SphereGeometry(0.2, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, depthWrite: false })
+    );
+    core2.position.copy(pos);
+    this.scene.add(core2);
+    this.parts.push({ mesh: core2, vel: new THREE.Vector3(), life: 0.12, max: 0.12, base: 1.1 });
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xf2f2f0, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.58, 24), ringMat);
+    ring.position.copy(pos);
+    ring.lookAt(pos.clone().add(new THREE.Vector3(0, 1, 0)));
+    this.scene.add(ring);
+    this.rings.push({ mesh: ring, life: 0.32, max: 0.32, start: 0.6, grow: 5.5 });
+
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 20), ringMat.clone());
+    ring2.material.color.set(0x111111);
+    ring2.position.copy(pos);
+    ring2.lookAt(pos.clone().add(new THREE.Vector3(0.1, 1, 0.1)));
+    this.scene.add(ring2);
+    this.rings.push({ mesh: ring2, life: 0.28, max: 0.28, start: 0.4, grow: 4.2 });
+
+    for (let i = 0; i < 14; i++) {
+      const shard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06 + Math.random() * 0.08, 0.04, 0.03 + Math.random() * 0.05),
+        new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0x111111 : 0xe8e8e8 })
+      );
+      shard.position.copy(pos);
+      this.scene.add(shard);
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 10,
+        Math.random() * 7 + 2,
+        (Math.random() - 0.5) * 10
+      );
+      this.parts.push({ mesh: shard, vel, life: 0.45 + Math.random() * 0.3, max: 0.7, base: 1 });
+    }
+
+    this.shake = Math.max(this.shake, 0.55);
+    sfx.boom();
+  }
+
+  smoke(pos) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07 + Math.random() * 0.05, 6, 5),
+      new THREE.MeshBasicMaterial({
+        color: Math.random() < 0.4 ? 0x1a1a1a : 0x9a9a9a,
+        transparent: true, depthWrite: false, opacity: 0.7,
+      })
+    );
+    mesh.position.copy(pos);
+    mesh.position.x += (Math.random() - 0.5) * 0.06;
+    mesh.position.y += (Math.random() - 0.5) * 0.06;
+    this.scene.add(mesh);
+    this.parts.push({
+      mesh,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4),
+      life: 0.35 + Math.random() * 0.2,
+      max: 0.5,
+      base: 1.4,
+    });
+  }
+
+  sparkTrail(pos) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.03, 5, 4),
+      makeToonMaterial({ color: 0xffffff, emissive: 0x8ad4ff, emissiveIntensity: 2 })
+    );
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    this.parts.push({
+      mesh,
+      vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 1.2, (Math.random() - 0.5) * 1.5),
+      life: 0.12,
+      max: 0.12,
+      base: 1,
+    });
   }
 }

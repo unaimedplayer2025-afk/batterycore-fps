@@ -123,6 +123,21 @@ export const sfx = {
   thunder() { noise(0.7, 0.45, 90, 0.4); tone(50, 0.6, 'sine', 0.12, 25); },
   warn() { tone(220, 0.18, 'square', 0.12); tone(220, 0.18, 'square', 0.08); },
   click() { tone(300, 0.04, 'square', 0.07); },
+  rocket() {
+    noise(0.12, 0.32, 700, 0.6);
+    tone(140, 0.14, 'sawtooth', 0.16, 50);
+    tone(420, 0.08, 'square', 0.08, 120);
+  },
+  boom() {
+    // layered Q3-ish boom: sub hit, mid crunch, air crack
+    noise(0.45, 0.7, 90, 0.35);
+    noise(0.22, 0.4, 500, 0.5);
+    noise(0.12, 0.28, 2200, 0.8);
+    tone(70, 0.4, 'sine', 0.28, 28);
+    tone(48, 0.5, 'triangle', 0.16, 22);
+    tone(180, 0.16, 'sawtooth', 0.12, 50);
+  },
+  ammo() { tone(300, 0.07, 'square', 0.1, 500); tone(620, 0.1, 'square', 0.1, 980); tone(900, 0.08, 'square', 0.08, 1400); },
 };
 
 export function isAudioStarted() { return started; }

@@ -1,6 +1,7 @@
 // Courtyard arena, collision, pickups, rain, jump pads.
 import * as THREE from 'three';
 import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js';
+import { makeRocketCrate } from './weapons.js';
 
 const INNER = 18; // half-extent of the playable floor
 
@@ -154,6 +155,9 @@ export class World {
     // Pickups
     this._makePickup('health', new THREE.Vector3(0, wy + 0.55, walkZ));
     this._makePickup('armor', new THREE.Vector3(bx, by + 0.55, bz));
+    this._makePickup('rockets', new THREE.Vector3(4.5, 0.35, 3.5));
+    this._makePickup('rockets', new THREE.Vector3(-6.5, 0.35, -9.0));
+    this._makePickup('rockets', new THREE.Vector3(-12.5, 3.6 + 0.45, -4));
 
     // Sky / fog backdrop — a dark dome
     const sky = new THREE.Mesh(
@@ -249,6 +253,10 @@ export class World {
       a.position.y = 0.05; b.position.y = 0.05;
       g.add(a, b);
       body = box;
+    } else if (kind === 'rockets') {
+      const crate = makeRocketCrate();
+      g.add(crate);
+      body = crate;
     } else {
       // armor: dark plate with blue cell
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.35),

@@ -1,7 +1,8 @@
-// Quake-style movement, mouse look, two weapons, viewmodels.
+// Quake-style movement, mouse look, weapons, viewmodels.
 import * as THREE from 'three';
 import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js';
 import { sfx } from './audio.js';
+import { makeLightningSword, makeProceduralLauncher, makeProceduralRifle, makeRocketMesh } from './weapons.js';
 
 const Q = {
   gravity: 26,
@@ -38,9 +39,11 @@ export class Player {
 
     this.hp = 100;
     this.armor = 0;
-    this.ammo = 80;
-    this.maxAmmo = 80;
-    this.weapon = 1; // 1 sword, 2 gun
+    this.rockets = 10;
+    this.maxRockets = 25;
+    this.cells = 80;
+    this.maxCells = 80;
+    this.weapon = 1; // 1 rocket, 2 sword, 3 gun
     this.dead = false;
     this.invuln = 0;
 
@@ -58,8 +61,11 @@ export class Player {
     this.lungeT = 0;
     this.fireCool = 0;
     this.muzzle = 0;
+    this.kick = 0;
+    this.shake = 0;
     this.inkTex = inkSplatTex();
     this.bolts = [];
+    this.rocketsInFlight = [];
 
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
@@ -72,6 +78,8 @@ export class Player {
   reset() {
     for (const b of this.bolts) this.world.scene.remove(b.mesh);
     this.bolts.length = 0;
+    for (const r of this.rocketsInFlight) this.world.scene.remove(r.mesh);
+    this.rocketsInFlight.length = 0;
     this.pos.set(0, 0, 10);
     this.vel.set(0, 0, 0);
     this.yaw = 0;
@@ -79,7 +87,8 @@ export class Player {
     this.onGround = true;
     this.hp = 100;
     this.armor = 0;
-    this.ammo = 80;
+    this.rockets = 10;
+    this.cells = 80;
     this.weapon = 1;
     this.dead = false;
     this.invuln = 0.6;
@@ -94,88 +103,93 @@ export class Player {
   }
 
   _buildViewmodels() {
-    this.vm = { sword: new THREE.Group(), gun: new THREE.Group() };
-
-    // Lightning sword
-    const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.05),
-      makeToonMaterial({ color: 0x1a1a1a }));
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.04),
-      makeToonMaterial({ color: 0x111111, emissive: 0x1ea0ff, emissiveIntensity: 0.4 }));
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.012),
-      makeToonMaterial({ color: 0xc8c8c8, emissive: 0x1ea0ff, emissiveIntensity: 0.25 }));
-    blade.position.y = 0.46;
-    guard.position.y = 0.1;
-    hilt.position.y = 0.0;
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.7, 0.02),
-      makeToonMaterial({ color: 0x041018, emissive: 0x1ea0ff, emissiveIntensity: 1.2 }));
-    edge.position.y = 0.46;
-    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06),
-      makeToonMaterial({ color: 0x111111, emissive: 0x1ea0ff, emissiveIntensity: 0.6 }));
-    pommel.position.y = -0.1;
-    this.vm.sword.add(hilt, guard, blade, edge, pommel);
-    addHullOutline(blade, 0.012);
-    addHullOutline(guard, 0.01);
-    this.vm.sword.position.set(0.42, -0.38, -0.62);
-    this.vm.sword.rotation.set(0.2, 0.05, -0.3);
-    this.vm.sword.scale.setScalar(0.82);
-    this.viewScene.add(this.vm.sword);
-    this._swordRest = {
-      pos: this.vm.sword.position.clone(),
-      rot: this.vm.sword.rotation.clone(),
-    };
-
-    // Battery gun — chunky rifle, glowing cell
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.55),
-      makeToonMaterial({ color: 0x222222 }));
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.38),
-      makeToonMaterial({ color: 0x111111 }));
-    barrel.position.set(0, 0.04, -0.4);
-    const cell = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.16),
-      makeToonMaterial({ color: 0x041018, emissive: 0x1ea0ff, emissiveIntensity: 1.3 }));
-    cell.position.set(0.09, 0.02, 0.05);
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.22),
-      makeToonMaterial({ color: 0x1a1a1a }));
-    stock.position.set(0, -0.06, 0.28);
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.1),
-      makeToonMaterial({ color: 0x111111 }));
-    mag.position.set(0, -0.14, -0.05);
-    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.08),
-      makeToonMaterial({ color: 0x0a0a0a }));
-    muzzle.position.set(0, 0.04, -0.6);
-    this.vm.gun.add(body, barrel, cell, stock, mag, muzzle);
-    addHullOutline(body, 0.015);
-    addHullOutline(barrel, 0.012);
-    this._muzzleFlash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 8, 6),
-      makeToonMaterial({ color: 0xffffff, emissive: 0x8ad4ff, emissiveIntensity: 2 })
-    );
-    this._muzzleFlash.position.set(0, 0.04, -0.68);
-    this._muzzleFlash.visible = false;
-    this.vm.gun.add(this._muzzleFlash);
-    this.vm.gun.position.set(0.36, -0.30, -0.58);
-    this.vm.gun.rotation.set(0.06, 0.1, 0.02);
-    this.vm.gun.scale.setScalar(0.78);
-    this.viewScene.add(this.vm.gun);
-    this._gunRest = {
-      pos: this.vm.gun.position.clone(),
-      rot: this.vm.gun.rotation.clone(),
-    };
-
+    this.vm = { rocket: new THREE.Group(), sword: new THREE.Group(), gun: new THREE.Group() };
+    this._flash = {};
+    this._mountVM('rocket', makeProceduralLauncher(), new THREE.Vector3(0.30, -0.15, -0.58), new THREE.Euler(0.08, 0.16, 0.04), 0.46);
+    this._addFlash('rocket', new THREE.Vector3(0, 0.04, -0.52), 0.11);
+    this._mountVM('sword', makeLightningSword(), new THREE.Vector3(0.30, -0.24, -0.52), new THREE.Euler(0.35, 0.08, -0.18), 0.72);
+    this._mountVM('gun', makeProceduralRifle(), new THREE.Vector3(0.32, -0.12, -0.62), new THREE.Euler(0.08, 0.12, 0.02), 0.62);
+    this._addFlash('gun', new THREE.Vector3(0, 0.03, -0.48), 0.07);
+    this._rest = {};
+    for (const k of ['rocket', 'sword', 'gun']) {
+      this._rest[k] = { pos: this.vm[k].position.clone(), rot: this.vm[k].rotation.clone() };
+    }
     this._showWeapon();
   }
 
+  _mountVM(key, mesh, pos, rot, scale) {
+    const g = this.vm[key];
+    while (g.children.length) g.remove(g.children[0]);
+    mesh.scale.setScalar(1);
+    g.add(mesh);
+    g.position.copy(pos);
+    g.rotation.copy(rot);
+    g.scale.setScalar(scale);
+    if (!g.parent) this.viewScene.add(g);
+  }
+
+  _addFlash(key, pos, size) {
+    const flash = new THREE.Mesh(
+      new THREE.SphereGeometry(size, 8, 6),
+      makeToonMaterial({ color: 0xffffff, emissive: 0x8ad4ff, emissiveIntensity: 2 })
+    );
+    flash.position.copy(pos);
+    flash.visible = false;
+    this.vm[key].add(flash);
+    this._flash[key] = flash;
+  }
+
+  attachModels(models) {
+    if (models.launcher) {
+      this._mountVM('rocket', models.launcher, new THREE.Vector3(0.34, -0.12, -0.62), new THREE.Euler(0.10, 0.16, 0.05), 0.42);
+      this._addFlash('rocket', new THREE.Vector3(0, 0.05, -0.42), 0.1);
+      // glowing cell in viewmodel space (parent is already scaled, so use larger local units)
+      const sc = this.vm.rocket.scale.x || 0.42;
+      const glowMat = makeToonMaterial({ color: 0x061018, emissive: 0x4ad0ff, emissiveIntensity: 2.4 });
+      const cell = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.14), glowMat);
+      cell.scale.setScalar(1 / sc);
+      cell.position.set(0.06 / sc, 0.11 / sc, -0.08 / sc);
+      this.vm.rocket.add(cell);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 14), glowMat);
+      ring.scale.setScalar(1 / sc);
+      ring.position.set(0, 0.03 / sc, -0.28 / sc);
+      this.vm.rocket.add(ring);
+      this._rest.rocket = { pos: this.vm.rocket.position.clone(), rot: this.vm.rocket.rotation.clone() };
+    }
+    if (models.rifle) {
+      this._mountVM('gun', models.rifle, new THREE.Vector3(0.34, -0.08, -0.68), new THREE.Euler(0.08, 0.16, 0.03), 0.34);
+      this._addFlash('gun', new THREE.Vector3(0, 0.04, -0.42), 0.07);
+      this._rest.gun = { pos: this.vm.gun.position.clone(), rot: this.vm.gun.rotation.clone() };
+    }
+    this._showWeapon();
+  }
+
+  currentAmmo() {
+    if (this.weapon === 1) return this.rockets;
+    if (this.weapon === 3) return this.cells;
+    return -1;
+  }
+  currentMaxAmmo() {
+    if (this.weapon === 1) return this.maxRockets;
+    if (this.weapon === 3) return this.maxCells;
+    return 1;
+  }
+  get ammo() { const n = this.currentAmmo(); return n < 0 ? 0 : n; }
+  get maxAmmo() { return this.currentMaxAmmo(); }
+
   _showWeapon() {
-    this.vm.sword.visible = this.weapon === 1;
-    this.vm.gun.visible = this.weapon === 2;
+    this.vm.rocket.visible = this.weapon === 1;
+    this.vm.sword.visible = this.weapon === 2;
+    this.vm.gun.visible = this.weapon === 3;
     const el = document.getElementById('wepLbl');
     if (el) {
-      el.textContent = this.weapon === 1 ? 'SWORD' : 'BATTERY GUN';
-      el.className = this.weapon === 1 ? 'sword' : '';
+      el.textContent = this.weapon === 1 ? 'ROCKET' : this.weapon === 2 ? 'SWORD' : 'BATTERY GUN';
+      el.className = this.weapon === 2 ? 'sword' : this.weapon === 1 ? 'rocket' : '';
     }
   }
 
   setWeapon(n) {
-    if (n !== 1 && n !== 2) return;
+    if (n !== 1 && n !== 2 && n !== 3) return;
     if (this.weapon === n) return;
     this.weapon = n;
     this.charging = false;
@@ -195,6 +209,12 @@ export class Player {
     const eul = this.cam.rotation;
     this._fwd.set(-Math.sin(eul.y), 0, -Math.cos(eul.y));
     this._right.set(Math.cos(eul.y), 0, -Math.sin(eul.y));
+    const sh = Math.max(this.shake, this.fx?.shake || 0);
+    if (sh > 0) {
+      this.cam.position.x += (Math.random() - 0.5) * sh * 0.22;
+      this.cam.position.y += (Math.random() - 0.5) * sh * 0.16;
+      this.cam.position.z += (Math.random() - 0.5) * sh * 0.14;
+    }
   }
 
   look(dx, dy) {
@@ -217,6 +237,7 @@ export class Player {
       this._syncCam();
       this._animateVM(dt, 0);
       this._updateBolts(dt);
+      this._updateRockets(dt);
       return;
     }
 
@@ -226,7 +247,10 @@ export class Player {
     this.slashCool = Math.max(0, this.slashCool - dt);
     this.fireCool = Math.max(0, this.fireCool - dt);
     this.muzzle = Math.max(0, this.muzzle - dt * 8);
-    this._muzzleFlash.visible = this.muzzle > 0 && this.weapon === 2;
+    this.kick = Math.max(0, this.kick - dt * 2.8);
+    this.shake = Math.max(0, this.shake - dt * 2.4);
+    if (this._flash.rocket) this._flash.rocket.visible = this.muzzle > 0 && this.weapon === 1;
+    if (this._flash.gun) this._flash.gun.visible = this.muzzle > 0 && this.weapon === 3;
 
     const wasGround = this.onGround;
     this._move(dt);
@@ -262,10 +286,14 @@ export class Player {
     } else if (pk === 'armor') {
       this.armor = Math.min(100, this.armor + 50);
       sfx.pickup();
+    } else if (pk === 'rockets') {
+      this.rockets = Math.min(this.maxRockets, this.rockets + 5);
+      sfx.ammo();
     }
 
-    // weapons
-    if (this.weapon === 1) this._sword(dt);
+    // weapons: 1 rocket, 2 sword, 3 gun
+    if (this.weapon === 1) this._rocket(dt);
+    else if (this.weapon === 2) this._sword(dt);
     else this._gun(dt);
 
     if (this.lungeT > 0) {
@@ -275,6 +303,7 @@ export class Player {
     }
 
     this._updateBolts(dt);
+    this._updateRockets(dt);
     this._syncCam();
 
     const spd = Math.hypot(this.vel.x, this.vel.z);
@@ -357,6 +386,102 @@ export class Player {
     if (fwd > 0.4) this._accelerate(wish, wishSpeed * 0.35, Q.airAccel, dt);
   }
 
+  _rocket(dt) {
+    const ch = document.getElementById('charge');
+    if (ch) ch.classList.remove('on');
+    if (this.mouseDown && this.fireCool <= 0 && this.rockets > 0) {
+      this.fireCool = 0.8;
+      this.rockets--;
+      this.muzzle = 1;
+      this.kick = 1;
+      this.fovPunch = 5;
+      sfx.rocket();
+      this._fireRocket();
+    }
+  }
+
+  _fireRocket() {
+    const origin = this.cam.position.clone();
+    const dir = new THREE.Vector3();
+    this.cam.getWorldDirection(dir);
+    origin.addScaledVector(dir, 0.7);
+    origin.addScaledVector(this._right, 0.18);
+    origin.y -= 0.12;
+    const mesh = makeRocketMesh();
+    mesh.position.copy(origin);
+    mesh.lookAt(origin.clone().add(dir));
+    this.world.scene.add(mesh);
+    this.rocketsInFlight.push({
+      mesh, dir: dir.clone(), speed: 33, life: 3.2, smoke: 0,
+    });
+    this.fx?.muzzle(origin, dir);
+  }
+
+  _updateRockets(dt) {
+    for (let i = this.rocketsInFlight.length - 1; i >= 0; i--) {
+      const r = this.rocketsInFlight[i];
+      r.life -= dt;
+      const step = r.speed * dt;
+      const hitW = this.world.raycast(r.mesh.position, r.dir, step + 0.25);
+      const hitB = this._boltBot ? this._boltBot(r.mesh.position, r.dir, step + 0.35) : null;
+      let hit = null;
+      if (hitB && (!hitW || hitB.dist <= hitW.dist)) hit = { point: hitB.point, normal: r.dir.clone().multiplyScalar(-1), bot: hitB.bot };
+      else if (hitW) hit = hitW;
+      r.smoke += dt;
+      if (r.smoke > 0.02) {
+        r.smoke = 0;
+        this.fx?.smoke(r.mesh.position.clone().addScaledVector(r.dir, -0.2));
+        this.fx?.sparkTrail(r.mesh.position.clone());
+      }
+      if (hit || r.life <= 0) {
+        const pos = hit ? hit.point.clone() : r.mesh.position.clone();
+        if (hit && hit.normal) pos.addScaledVector(hit.normal, 0.06);
+        this._explode(pos);
+        this.world.scene.remove(r.mesh);
+        this.rocketsInFlight.splice(i, 1);
+        continue;
+      }
+      r.mesh.position.addScaledVector(r.dir, step);
+      r.mesh.lookAt(r.mesh.position.clone().add(r.dir));
+    }
+  }
+
+  _explode(pos) {
+    const radius = 4.0;
+    const damage = 100;
+    const knock = 16;
+    this.fx?.explode(pos);
+    this.shake = Math.max(this.shake, 0.5);
+    // bots
+    if (this._blastBots) this._blastBots(pos, radius, damage, knock * 1.15);
+    // self splash / rocket jump
+    this.applyBlast(pos, radius, damage, knock, true);
+  }
+
+  applyBlast(origin, radius, damage, knock, isSelf) {
+    const center = new THREE.Vector3(this.pos.x, this.pos.y + 0.7, this.pos.z);
+    const d = center.distanceTo(origin);
+    if (d > radius) return false;
+    const falloff = Math.max(0, 1 - d / radius);
+    const dir = center.clone().sub(origin);
+    if (dir.lengthSq() < 0.0001) dir.set(0, 1, 0);
+    else dir.normalize();
+    if (dir.y < 0.35) { dir.y = 0.35; dir.normalize(); }
+    const impulse = knock * falloff;
+    this.vel.addScaledVector(dir, impulse);
+    if (isSelf && origin.y <= this.pos.y + 0.65) this.vel.y += impulse * 0.28;
+    this.onGround = false;
+    this.shake = Math.max(this.shake, 0.2 + falloff * 0.3);
+    this.fovPunch += 3 * falloff;
+    const dmg = damage * falloff * (isSelf ? 0.3 : 1);
+    if (dmg > 0.5) {
+      this.invuln = 0;
+      this.hurt(dmg, null);
+      this.invuln = Math.min(this.invuln, 0.12);
+    }
+    return true;
+  }
+
   _sword(dt) {
     const ch = document.getElementById('charge');
     if (this.mouseDown && this.slashCool <= 0 && this.slashT <= 0) {
@@ -412,9 +537,9 @@ export class Player {
   _gun(dt) {
     const ch = document.getElementById('charge');
     if (ch) ch.classList.remove('on');
-    if (this.mouseDown && this.fireCool <= 0 && this.ammo > 0) {
+    if (this.mouseDown && this.fireCool <= 0 && this.cells > 0) {
       this.fireCool = 0.1;
-      this.ammo--;
+      this.cells--;
       this.muzzle = 1;
       this.fovPunch = 1.2;
       sfx.shoot();
@@ -493,17 +618,17 @@ export class Player {
   }
 
   _animateVM(dt, spd) {
-    const bobX = Math.sin(this.bob * 2) * 0.025;
-    const bobY = Math.abs(Math.sin(this.bob * 2)) * 0.03;
+    const bobX = Math.sin(this.bob * 2) * 0.022;
+    const bobY = Math.abs(Math.sin(this.bob * 2)) * 0.026;
     const move = this.onGround ? Math.min(1, spd / 8) : 0;
 
     if (this.vm.sword.visible) {
-      const p = this._swordRest.pos, r = this._swordRest.rot;
+      const p = this._rest.sword.pos, r = this._rest.sword.rot;
       let rx = r.x, ry = r.y, rz = r.z, px = p.x, py = p.y, pz = p.z;
       px += bobX * move; py += bobY * move + this.landDip * 0.4;
       if (this.slashT > 0) {
-        const t = 1 - this.slashT / (this.lungeT > 0 || this.charge >= 0.85 ? 0.32 : 0.22);
-        const swing = Math.sin(Math.min(1, t) * Math.PI);
+        const t0 = 1 - this.slashT / (this.lungeT > 0 || this.charge >= 0.85 ? 0.32 : 0.22);
+        const swing = Math.sin(Math.min(1, t0) * Math.PI);
         rz = r.z - swing * 1.6;
         rx = r.x - swing * 0.8;
         py += swing * 0.15;
@@ -518,7 +643,7 @@ export class Player {
       this.vm.sword.rotation.set(rx, ry, rz);
     }
     if (this.vm.gun.visible) {
-      const p = this._gunRest.pos, r = this._gunRest.rot;
+      const p = this._rest.gun.pos, r = this._rest.gun.rot;
       const kick = this.muzzle;
       this.vm.gun.position.set(
         p.x + bobX * move,
@@ -526,6 +651,16 @@ export class Player {
         p.z + kick * 0.08
       );
       this.vm.gun.rotation.set(r.x - kick * 0.12, r.y, r.z);
+    }
+    if (this.vm.rocket.visible) {
+      const p = this._rest.rocket.pos, r = this._rest.rocket.rot;
+      const kick = this.kick;
+      this.vm.rocket.position.set(
+        p.x + bobX * move * 0.7,
+        p.y + bobY * move * 0.7 + this.landDip * 0.35,
+        p.z + kick * 0.14
+      );
+      this.vm.rocket.rotation.set(r.x - kick * 0.28, r.y, r.z + kick * 0.06);
     }
   }
 
@@ -573,8 +708,10 @@ export class Player {
       vx: this.vel.x, vy: this.vel.y, vz: this.vel.z,
       yaw: this.yaw, pitch: this.pitch,
       onGround: this.onGround, hp: this.hp, armor: this.armor,
-      ammo: this.ammo, weapon: this.weapon, dead: this.dead,
+      ammo: this.currentAmmo(), rockets: this.rockets, cells: this.cells,
+      weapon: this.weapon, dead: this.dead,
       spd: Math.hypot(this.vel.x, this.vel.z),
+      shake: this.shake,
     };
   }
 }

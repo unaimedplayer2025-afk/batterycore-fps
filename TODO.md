@@ -17,7 +17,7 @@
 ## Phase 2 — Cave arena and more combat
 
 - [ ] Crystal cave arena with bridges and vertical routes
-- [ ] Arc rocket (splash + rocket jump)
+- [x] Arc rocket / Q3 rocket launcher (splash + rocket jump) — moved into Phase 1
 - [ ] Overcharge blast
 - [ ] Armored / larger bots
 - [ ] Ammo and armor route polish
