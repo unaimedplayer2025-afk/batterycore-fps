@@ -1,7 +1,7 @@
 // Courtyard arena, collision, pickups, rain, jump pads.
 import * as THREE from 'three';
 import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js';
-import { makeRocketCrate } from './weapons.js';
+import { makeRocketCrate, makeButcoin } from './weapons.js';
 
 const INNER = 18; // half-extent of the playable floor
 
@@ -80,6 +80,37 @@ export class World {
     this.fallY = a.fallY;
     this.bounds = a.bounds;
     this.safeSpots = a.safeSpots;
+    this._recomputeWalkable();
+  }
+
+  _recomputeWalkable() {
+    let minY = Infinity, maxY = -Infinity;
+    for (const b of this.boxes) {
+      const thick = b.max.y - b.min.y;
+      if (thick > 2.6) continue; // skip tall walls
+      if (b.max.y < minY) minY = b.max.y;
+      if (b.max.y > maxY) maxY = b.max.y;
+    }
+    for (const r of this.ramps) {
+      const y = Math.min(r.y0, r.y1);
+      const y2 = Math.max(r.y0, r.y1);
+      if (y < minY) minY = y;
+      if (y2 > maxY) maxY = y2;
+    }
+    this.minWalkableY = (minY === Infinity) ? 0 : minY;
+    this.maxWalkableY = (maxY === -Infinity) ? 4 : maxY;
+  }
+
+  // True when the player/bot has left walkable space and should be recovered.
+  isVoid(pos, airTime = 0) {
+    const y = pos.y;
+    const minY = this.minWalkableY ?? 0;
+    if (y < minY - 1.75) return true;
+    if (y < (this.fallY ?? -20) + 1.5) return true;
+    const lim = (this.bounds ?? 18) + 6;
+    if (Math.abs(pos.x) > lim || Math.abs(pos.z) > lim) return true;
+    if (airTime > 1.5 && y < minY - 0.35) return true;
+    return false;
   }
 
   setArena(name) {
@@ -256,6 +287,7 @@ export class World {
     this._makePickup('rockets', new THREE.Vector3(4.5, 0.35, 3.5));
     this._makePickup('rockets', new THREE.Vector3(-6.5, 0.35, -9.0));
     this._makePickup('rockets', new THREE.Vector3(-12.5, 3.6 + 0.45, -4));
+    this._makePickup('butcoin', new THREE.Vector3(-14.0, 3.6 + 0.55, -2.4));
 
     // Sky / fog backdrop — a dark dome
     const sky = new THREE.Mesh(
@@ -335,7 +367,7 @@ export class World {
     this.group.add(bar);
   }
 
-  _makePickup(kind, pos) {
+  _makePickup(kind, pos, respawn = 22) {
     const g = new THREE.Group();
     g.position.copy(pos);
     let body;
@@ -355,6 +387,10 @@ export class World {
       const crate = makeRocketCrate();
       g.add(crate);
       body = crate;
+    } else if (kind === 'butcoin') {
+      const coin = makeButcoin();
+      g.add(coin);
+      body = coin;
     } else {
       // armor: dark plate with blue cell
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.35),
@@ -369,7 +405,8 @@ export class World {
     }
     this.group.add(g);
     this.pickups.push({
-      kind, pos: pos.clone(), mesh: g, alive: true, respawn: 0, bob: Math.random() * 5,
+      kind, pos: pos.clone(), mesh: g, alive: true, respawn: 0,
+      wait: kind === 'butcoin' ? 120 : respawn, bob: Math.random() * 5,
     });
   }
 
@@ -442,7 +479,7 @@ export class World {
       }
       p.bob += dt;
       p.mesh.position.y = p.pos.y + Math.sin(p.bob * 2.2) * 0.12;
-      p.mesh.rotation.y += dt * 1.4;
+      p.mesh.rotation.y += dt * (p.kind === 'butcoin' ? 2.8 : 1.4);
     }
 
     if (this.gate && this.gate.open && this.gate.doors) {
@@ -627,7 +664,7 @@ export class World {
       if (dx * dx + dz * dz + dy * dy < (1.1 + rad) * (1.1 + rad)) {
         p.alive = false;
         p.mesh.visible = false;
-        p.respawn = 22;
+        p.respawn = p.wait || 22;
         return p.kind;
       }
     }
@@ -872,6 +909,7 @@ export class World {
     this._makePickup('rockets', new THREE.Vector3(0, 2.35, 3.2));
     this._makePickup('rockets', new THREE.Vector3(11.2, 3.6, -0.6));
     this._makePickup('armor', new THREE.Vector3(0, 4.2, -17.4));
+    this._makePickup('butcoin', new THREE.Vector3(-4.2, 4.05, -7.0));
 
     // Blue rim lights along the drop
     const torch = (x, y, z) => {

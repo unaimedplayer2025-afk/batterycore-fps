@@ -123,6 +123,7 @@ export const sfx = {
   },
   ammo() { tone(300, 0.07, 'square', 0.1, 500); tone(620, 0.1, 'square', 0.1, 980); tone(900, 0.08, 'square', 0.08, 1400); },
   gate() { tone(80, 0.5, 'sine', 0.18, 40); tone(180, 0.35, 'triangle', 0.1, 60); noise(0.4, 0.25, 200, 0.4); },
+  coin() { tone(520, 0.08, 'square', 0.12, 800); tone(780, 0.1, 'square', 0.12, 1100); tone(1040, 0.16, 'square', 0.1, 1400); },
 };
 
 export function isAudioStarted() { return started; }

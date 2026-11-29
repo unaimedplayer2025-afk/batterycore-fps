@@ -39,7 +39,7 @@ Low-poly spider bots: round metal bodies, red glowing eyes, 6–8 procedurally a
 
 Compact Quake-style loops, not big realistic spaces.
 
-1. **Phase 1 — Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, health and armor pickups on bobbing pads.
+1. **Phase 1 — Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, health and armor pickups on bobbing pads, plus a rare gold BUTCOIN (full health, full ammo, armor, and a short overcharge).
 2. Later — crystal cave with bridges.
 3. Later — stormy harbor with docks and ships.
 
@@ -63,3 +63,6 @@ No music in this build. Punchy synthesized weapon and impact sounds, muted with 
 1. Playable courtyard (3 waves) that opens a gate into the crystal cave (3 waves, then a "To be continued — The Harbor" panel). **You are here.**
 2. Harbor arena (and remaining weapons).
 3. Dragon boss and the swarm-to-dragon transition.
+
+
+Falling below the lowest walkable surface, or out of bounds, respawns the player on the nearest safe platform with 20 damage (HP floored at 1). Bots that fall die and count toward the wave.

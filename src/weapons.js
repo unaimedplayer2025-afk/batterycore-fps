@@ -301,3 +301,34 @@ export function makeRocketCrate() {
   g.scale.setScalar(1.15);
   return g;
 }
+
+// Parody gold coin: a chunky "B" whose two bumps read as a cheeky cartoon butt.
+export function makeButcoin() {
+  const g = new THREE.Group();
+  const gold = makeToonMaterial({ color: 0xf5d76e, emissive: 0xc9a227, emissiveIntensity: 0.55 });
+  const darkGold = makeToonMaterial({ color: 0xb8860b, emissive: 0x8a6410, emissiveIntensity: 0.25 });
+  const ink = makeToonMaterial({ color: 0x1a1208 });
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 24), gold);
+  coin.rotation.x = Math.PI / 2;
+  addHullOutline(coin, 0.02);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 24), darkGold);
+  g.add(coin, rim);
+  // spine of the B
+  const stamp = (side) => {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.06), ink);
+    bar.position.set(-0.08, 0, 0.05 * side);
+    g.add(bar);
+    // two cheeky bumps = the B bowls
+    for (const y of [0.11, -0.11]) {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), ink);
+      c.scale.set(1.15, 0.95, 0.45);
+      c.position.set(0.05, y, 0.05 * side);
+      g.add(c);
+    }
+  };
+  stamp(1);
+  stamp(-1);
+  g.rotation.x = -0.3;
+  g.scale.setScalar(1.35);
+  return g;
+}

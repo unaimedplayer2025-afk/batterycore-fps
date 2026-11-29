@@ -73,7 +73,8 @@ export class Bot {
       });
     }
     this.mesh.position.copy(pos);
-    this.mesh.position.y = 0.35 * scale;
+    // pos.y is feet height (0 in the yard, platform top in the cave)
+    this.mesh.position.y = (pos.y > 0.2 ? pos.y : 0) + 0.35 * scale;
     scene.add(this.mesh);
     this.scene = scene;
     this.scale = scale;
@@ -93,6 +94,7 @@ export class Bot {
     this.flash = 0;
     this.id = Math.random().toString(36).slice(2, 8);
     this.stuckT = 0;
+    this.airTime = 0;
     this._last = pos.clone();
   }
 
@@ -143,14 +145,12 @@ export class Bot {
       this.pos.y = stand;
       this.vel.y = 0;
     }
-    const lim = world.bounds ?? 17.4;
-    this.pos.x = Math.max(-lim, Math.min(lim, this.pos.x));
-    this.pos.z = Math.max(-lim, Math.min(lim, this.pos.z));
-    if (this.pos.y < (world.fallY ?? -20) + 2) {
-      const safe = world.nearestSafe?.(this.pos) || player.pos;
-      this.pos.set(safe.x + (Math.random() - 0.5) * 1.5, (safe.y || 0) + 0.4, safe.z + (Math.random() - 0.5) * 1.5);
-      this.vel.set(0, 0, 0);
-      this.stuckT = 0;
+    if (hasGround && !airborne) this.airTime = 0;
+    else this.airTime = (this.airTime || 0) + dt;
+    if (world.isVoid?.(this.pos, this.airTime) || this.pos.y < (world.fallY ?? -20) + 2) {
+      // Count as a wave kill so a bot that falls cannot soft-lock the room.
+      this.alive = false;
+      return;
     }
     const moved = Math.hypot(this.pos.x - this._last.x, this.pos.z - this._last.z);
     if (moved < 0.15 * dt * 10) this.stuckT += dt;
@@ -324,8 +324,10 @@ export class Swarm {
       const big = !armored && i < armoredN + bigN;
       const bot = new Bot(s, big ? 1.35 : 1, this.scene, { armored, easy: !!def.easy });
       // drop onto the platform they spawned on
-      const gh = this.world.groundAt(s.x, s.z, 12, 8);
+      const probeY = (s.y > 0.5 ? s.y : 0) + 1.0;
+      const gh = this.world.groundAt(s.x, s.z, probeY, 2.5);
       if (gh > -Infinity) bot.pos.y = gh + 0.35 * bot.scale;
+      else bot.pos.y = (s.y > 0.2 ? s.y : 0) + 0.35 * bot.scale;
       this.bots.push(bot);
       this.spawned++;
     }
@@ -383,18 +385,19 @@ export class Swarm {
   update(dt, player) {
     const warn = document.getElementById('warn');
     const live = [];
+    const finish = (b) => {
+      this.fx.botDeath(b.pos.clone());
+      b.dispose();
+      this.kills++;
+      this.meter = Math.max(0, this.meter - 8);
+    };
     for (const b of this.bots) {
-      if (!b.alive) {
-        this.fx.botDeath(b.pos.clone());
-        b.dispose();
-        this.kills++;
-        this.meter = Math.max(0, this.meter - 8);
-        continue;
-      }
+      if (!b.alive) { finish(b); continue; }
       b.update(dt, player, this.world, this.fx);
-      this._unstuck(b, player);
+      if (b.alive) this._unstuck(b, player);
+      if (!b.alive) { finish(b); continue; }
       if (b.aliveTime > 6) this.meter += 3.2 * dt;
-      if (b.alive) live.push(b);
+      live.push(b);
     }
     this.bots = live;
     this.remain = live.length;

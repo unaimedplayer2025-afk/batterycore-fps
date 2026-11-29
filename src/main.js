@@ -151,6 +151,8 @@ function loadCave() {
     player.yaw = world.spawnYaw || 0;
     player.pitch = 0;
     player.onGround = true;
+    player.airTime = 0;
+    player.fallCool = 0;
     player.lastSafe.copy(world.spawn);
     player.invuln = 0.8;
     swarm.reset('cave');
@@ -309,6 +311,8 @@ function hud() {
   document.getElementById('hpVal').textContent = String(Math.round(hp));
   document.getElementById('hpBar').querySelector('i').style.transform = `scaleX(${hp / 100})`;
   document.getElementById('hpBar').classList.toggle('low', hp <= 30);
+  document.getElementById('hpBar').classList.toggle('gold', player.overcharge > 0);
+  document.getElementById('arBar').classList.toggle('gold', player.overcharge > 0);
   document.getElementById('arVal').textContent = String(Math.round(player.armor));
   document.getElementById('arBar').querySelector('i').style.transform = `scaleX(${player.armor / 100})`;
   const ammo = player.currentAmmo();
@@ -408,7 +412,7 @@ window.__dbg = {
   lightning() { fx.lightning(); },
   start() { if (mode === 'title' || mode === 'dead') startGame(true); if (mode === 'pause') resume(); },
   pause() { pause(); },
-  setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.onGround = true; },
+  setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.onGround = true; player.airTime = 0; player.fallCool = 0; },
   setWeapon(n) { player.setWeapon(n); },
   god(on) { player.invuln = on === false ? 0 : 999; },
   hurt(n, force) { if (force) player.invuln = 0; return player.hurt(n ?? 20); },
@@ -421,7 +425,16 @@ window.__dbg = {
   gotoCave() { phase = 'gate'; world.openGate(); loadCave(); },
   gotoEnd() { phase = 'done'; continuedScreen(); },
   setArena(n) { if (n === 'cave') { phase = 'gate'; loadCave(); } else startGame(true); },
+  dropBot() {
+    const b = swarm.bots.find((x) => x.alive);
+    if (!b) return false;
+    b.pos.set(0, -4, 0);
+    b.vel.set(0, -10, 0);
+    b.airTime = 2;
+    return true;
+  },
 };
+
 window.__ready = true;
 
 show('title');

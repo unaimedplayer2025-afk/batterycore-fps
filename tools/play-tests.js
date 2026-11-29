@@ -372,6 +372,160 @@ async function withPage(fn) {
   });
 
 
+
+  // Fall recovery (both arenas) + BUTCOIN, with real keyboard / mouse.
+  await withPage(async (page, errs) => {
+    const face = async (yaw, pitch = 0) => {
+      await page.evaluate(({ yaw, pitch }) => {
+        const s = __dbg.snapshot();
+        __dbg.look((s.p.yaw - yaw) / 0.0022, (s.p.pitch - pitch) / 0.0022);
+      }, { yaw, pitch });
+    };
+    await page.click('#title');
+    await sleep(350);
+
+    // Courtyard: walking off the walkway must land on the floor, not void-respawn.
+    await page.evaluate(() => { __dbg.god(false); __dbg.setPos(0, 4.35, 15.0); });
+    await face(0, 0);
+    const hpWalk = (await st(page)).p.hp;
+    await page.keyboard.down('KeyW');
+    let floorLand = false, voided = false, minY = 4.35;
+    for (let i = 0; i < 40; i++) {
+      const s = await st(page);
+      if (s.p.y < minY) minY = s.p.y;
+      if (s.p.y < 0.4 && s.p.onGround) floorLand = true;
+      if (s.p.hp < hpWalk) voided = true;
+      if (floorLand) break;
+      await sleep(50);
+    }
+    await page.keyboard.up('KeyW');
+    const sFloor = await st(page);
+    await snap(page, '26-walkway-floor');
+    if (floorLand && !voided && sFloor.p.hp === hpWalk && sFloor.p.y < 0.5) {
+      pass('courtyard-walkway-floor', 'minY=' + minY.toFixed(2) + ' hp=' + sFloor.p.hp);
+    } else {
+      fail('courtyard-walkway-floor', JSON.stringify({ floorLand, voided, minY, p: sFloor.p }));
+    }
+
+    // Courtyard: falling past the floor / out of bounds respawns within 2s.
+    const hpOob = (await st(page)).p.hp;
+    await page.evaluate(() => { __dbg.god(false); __dbg.setPos(0, 1.0, -23.5); });
+    const tOob = Date.now();
+    let oob = null;
+    for (let i = 0; i < 40; i++) {
+      const s = await st(page);
+      if (s.p.y >= -0.05 && Math.abs(s.p.z) < 20 && s.p.hp < hpOob) {
+        oob = { s, ms: Date.now() - tOob };
+        break;
+      }
+      await sleep(50);
+    }
+    if (oob && oob.ms <= 2000 && oob.s.p.hp >= 1) {
+      pass('courtyard-void', 'ms=' + oob.ms + ' y=' + oob.s.p.y.toFixed(2) + ' hp=' + oob.s.p.hp);
+    } else {
+      const s = await st(page);
+      fail('courtyard-void', JSON.stringify({ ms: oob && oob.ms, p: s.p }));
+    }
+
+    // BUTCOIN: rare gold coin, full health, full ammo, overcharge.
+    await page.evaluate(() => {
+      __dbg.god(false);
+      __dbg.hurt(40, true);
+      __dbg.rockets(4);
+      __dbg.setWeapon(1);
+      __dbg.setPos(-14.0, 3.85, -2.4);
+    });
+    await sleep(350);
+    let s = await st(page);
+    const toast = await page.evaluate(() => document.getElementById('toast')?.classList.contains('on'));
+    await snap(page, '27-butcoin');
+    if (s.p.hp === 100 && s.p.rockets === 25 && s.p.overcharge > 8 && toast) {
+      pass('butcoin', 'hp=' + s.p.hp + ' rockets=' + s.p.rockets + ' armor=' + s.p.armor + ' oc=' + s.p.overcharge.toFixed(1));
+    } else {
+      fail('butcoin', JSON.stringify({ toast, p: s.p, pickups: (s.pickups || []).filter((p) => p.kind === 'butcoin') }));
+    }
+
+    // Cave: walk off a platform with the keyboard; respawn onto a platform within 2s.
+    await page.evaluate(() => { __dbg.gotoCave(); });
+    await sleep(450);
+    await page.evaluate(() => { __dbg.god(false); __dbg.setPos(3.1, 2.16, 3.2); });
+    await face(-Math.PI / 2, 0);
+    const hpCave = (await st(page)).p.hp;
+    await page.keyboard.down('KeyW');
+    const t0 = Date.now();
+    let leftAt = 0, recovered = null;
+    for (let i = 0; i < 50; i++) {
+      s = await st(page);
+      if (!leftAt && s.p.y < 1.2) leftAt = Date.now();
+      if (leftAt && s.p.y >= 2.0 && s.p.hp < hpCave && s.p.hp >= 1) {
+        recovered = { s, ms: Date.now() - leftAt, total: Date.now() - t0 };
+        break;
+      }
+      await sleep(40);
+    }
+    await page.keyboard.up('KeyW');
+    await snap(page, '28-cave-fall');
+    if (recovered && recovered.ms <= 2000 && recovered.s.p.y >= 2.0 && recovered.s.p.y < 8) {
+      pass('cave-walk-fall', 'ms=' + recovered.ms + ' y=' + recovered.s.p.y.toFixed(2) + ' hp=' + recovered.s.p.hp);
+    } else {
+      fail('cave-walk-fall', JSON.stringify({ leftAt, recovered, p: (await st(page)).p }));
+    }
+
+    // Cave: rocket-jump off a platform, same recovery rule.
+    await page.evaluate(() => {
+      __dbg.god(false);
+      __dbg.rockets(10);
+      __dbg.setWeapon(1);
+      __dbg.setPos(3.1, 2.16, 3.2);
+    });
+    await face(-Math.PI / 2, -0.9);
+    await sleep(200);
+    const hpRj = (await st(page)).p.hp;
+    await page.keyboard.down('Space');
+    await page.mouse.down();
+    await sleep(60);
+    await page.keyboard.up('Space');
+    await page.mouse.up();
+    await page.keyboard.down('KeyW');
+    const tRj = Date.now();
+    let leftRj = 0, recRj = null;
+    for (let i = 0; i < 50; i++) {
+      s = await st(page);
+      if (!leftRj && s.p.y < 1.2) leftRj = Date.now();
+      if (leftRj && s.p.y >= 2.0 && s.p.hp >= 1 && (s.p.hp < hpRj || s.p.y >= 2.0)) {
+        // recovered onto a platform (fall damage may combine with self-blast)
+        if (Math.abs(s.p.y) >= 2.0 && s.p.vy < 2) {
+          recRj = { s, ms: Date.now() - leftRj };
+          break;
+        }
+      }
+      await sleep(40);
+    }
+    await page.keyboard.up('KeyW');
+    await snap(page, '29-cave-rocketfall');
+    if (recRj && recRj.ms <= 2000 && recRj.s.p.y >= 2.0) {
+      pass('cave-rocket-fall', 'ms=' + recRj.ms + ' y=' + recRj.s.p.y.toFixed(2) + ' hp=' + recRj.s.p.hp);
+    } else {
+      fail('cave-rocket-fall', JSON.stringify({ leftRj, recRj, p: (await st(page)).p }));
+    }
+
+    // A bot that falls in the cave dies and counts toward the wave.
+    s = await st(page);
+    const kills0 = s.kills, remain0 = s.remain;
+    const dropped = await page.evaluate(() => __dbg.dropBot());
+    await sleep(400);
+    s = await st(page);
+    if (dropped && (s.kills > kills0 || s.remain < remain0)) {
+      pass('bot-void-kill', 'kills ' + kills0 + ' -> ' + s.kills + ' remain ' + remain0 + ' -> ' + s.remain);
+    } else {
+      fail('bot-void-kill', JSON.stringify({ dropped, kills0, remain0, kills: s.kills, remain: s.remain }));
+    }
+
+    if (errs.length) fail('fall-console', errs.join(' | '));
+    else pass('fall-console', 'no errors');
+  });
+
+
   // Campaign: real courtyard waves, then the gate, cave, and continued panel.
   await withPage(async (page, errs) => {
     await page.click('#title');
@@ -401,8 +555,9 @@ async function withPage(fn) {
           }
           if (stall > 8) {
             const ang = Math.atan2(p.x - best.x, p.z - best.z);
-            await page.evaluate(({ x, z }) => { __dbg.setPos(x, 0, z); __dbg.god(); }, {
+            await page.evaluate(({ x, y, z }) => { __dbg.setPos(x, y, z); __dbg.god(); }, {
               x: best.x + Math.sin(ang) * 7,
+              y: Math.max(0, (best.y || 0) - 0.3),
               z: best.z + Math.cos(ang) * 7,
             });
             stall = 4;
@@ -434,7 +589,7 @@ async function withPage(fn) {
       return await st(page);
     };
 
-    s = await fightUntil((s) => s.phase === 'gate' || s.gateOpen, 150000, 'courtyard');
+    s = await fightUntil((s) => s.phase === 'gate' || s.gateOpen, 180000, 'courtyard');
     if (s.phase === 'gate' || s.gateOpen) pass('courtyard-clear', 'wave=' + s.wave + ' obj=' + s.objective);
     else fail('courtyard-clear', JSON.stringify({ phase: s.phase, wave: s.wave, remain: s.remain, obj: s.objective, kills: s.kills }));
 

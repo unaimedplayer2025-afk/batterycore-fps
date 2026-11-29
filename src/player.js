@@ -28,6 +28,9 @@ export class Player {
 
     this.pos = new THREE.Vector3(0, 0, 8);
     this.lastSafe = new THREE.Vector3(0, 0, 8);
+    this.airTime = 0;
+    this.overcharge = 0;
+    this.fallCool = 0;
     this.vel = new THREE.Vector3();
     this.yaw = 0; // face -Z into the yard
     this.pitch = 0;
@@ -88,6 +91,9 @@ export class Player {
     this.pitch = 0;
     this.onGround = true;
     this.lastSafe = sp.clone();
+    this.airTime = 0;
+    this.overcharge = 0;
+    this.fallCool = 0;
     this.hp = 100;
     this.armor = 0;
     this.rockets = 10;
@@ -251,6 +257,8 @@ export class Player {
     this.muzzle = Math.max(0, this.muzzle - dt * 8);
     this.kick = Math.max(0, this.kick - dt * 2.8);
     this.shake = Math.max(0, this.shake - dt * 2.4);
+    this.overcharge = Math.max(0, this.overcharge - dt);
+    this.fallCool = Math.max(0, this.fallCool - dt);
     if (this._flash.rocket) this._flash.rocket.visible = this.muzzle > 0 && this.weapon === 1;
     if (this._flash.gun) this._flash.gun.visible = this.muzzle > 0 && this.weapon === 3;
 
@@ -291,6 +299,20 @@ export class Player {
     } else if (pk === 'rockets') {
       this.rockets = Math.min(this.maxRockets, this.rockets + 5);
       sfx.ammo();
+    } else if (pk === 'butcoin') {
+      this.hp = 100;
+      this.armor = Math.min(100, this.armor + 75);
+      this.rockets = this.maxRockets;
+      this.cells = this.maxCells;
+      this.overcharge = 10;
+      sfx.coin();
+      const toast = document.getElementById('toast');
+      if (toast) {
+        toast.textContent = 'BUTCOIN!';
+        toast.classList.add('on');
+        clearTimeout(this._toastT);
+        this._toastT = setTimeout(() => toast.classList.remove('on'), 1600);
+      }
     }
 
     // weapons: 1 rocket, 2 sword, 3 gun
@@ -360,19 +382,51 @@ export class Player {
 
     this.onGround = this.world.resolve(this.pos, this.vel, dt, Q.radius, Q.height);
     if (this.onGround) {
-      this.lastSafe.set(this.pos.x, this.pos.y, this.pos.z);
+      this.airTime = 0;
+      // only remember stands that are actually on a walkable surface
+      const floor = this.world.minWalkableY ?? 0;
+      if (this.pos.y >= floor - 0.3) this.lastSafe.set(this.pos.x, this.pos.y, this.pos.z);
+    } else {
+      this.airTime += dt;
     }
-    if (this.pos.y < (this.world.fallY ?? -20) + 1.5) {
+    if (this.fallCool <= 0 && this.world.isVoid(this.pos, this.airTime)) {
       this._voidRespawn();
     }
+  }
 
-    // keep inside the yard softly
-    const lim = 17.6;
-    if (this.pos.x > lim) { this.pos.x = lim; if (this.vel.x > 0) this.vel.x = 0; }
-    if (this.pos.x < -lim) { this.pos.x = -lim; if (this.vel.x < 0) this.vel.x = 0; }
-    if (this.pos.z > lim) { this.pos.z = lim; if (this.vel.z > 0) this.vel.z = 0; }
-    if (this.pos.z < -lim) { this.pos.z = -lim; if (this.vel.z < 0) this.vel.z = 0; }
-    if (this.pos.y < -2) { this.pos.set(0, 0, 8); this.vel.set(0, 0, 0); }
+  _voidRespawn() {
+    const floor = this.world.minWalkableY ?? 0;
+    let safe = this.world.nearestSafe?.(this.pos);
+    if (!safe || safe.y < floor - 0.5) safe = (this.world.spawn || this.lastSafe).clone();
+    if (this.lastSafe && this.lastSafe.y >= floor - 0.5) {
+      // prefer a nearby last-stand if it is still a real platform
+      const d = Math.hypot(this.lastSafe.x - this.pos.x, this.lastSafe.z - this.pos.z);
+      if (d < 14) safe = this.lastSafe.clone();
+    }
+    if (!safe) safe = new THREE.Vector3(0, Math.max(0, floor), 0);
+    this.pos.set(safe.x, safe.y + 0.08, safe.z);
+    this.vel.set(0, 0, 0);
+    this.onGround = true;
+    this.airTime = 0;
+    this.fallCool = 0.8;
+    this.invuln = Math.max(this.invuln, 0.9);
+    // 20 damage, but a fall never ends the run
+    let dmg = 20;
+    if (this.armor > 0) {
+      const absorbed = Math.min(this.armor, dmg * 0.5);
+      this.armor -= absorbed;
+      dmg -= absorbed;
+    }
+    this.hp = Math.max(1, this.hp - dmg);
+    this.shake = Math.max(this.shake, 0.4);
+    this.fovPunch = 5;
+    sfx.hurt();
+    const dmgEl = document.getElementById('dmg');
+    if (dmgEl) {
+      dmgEl.style.opacity = '1';
+      clearTimeout(this._dt);
+      this._dt = setTimeout(() => { dmgEl.style.opacity = '0'; }, 180);
+    }
   }
 
   _accelerate(wish, wishSpeed, accel, dt) {
@@ -398,7 +452,7 @@ export class Player {
     const ch = document.getElementById('charge');
     if (ch) ch.classList.remove('on');
     if (this.mouseDown && this.fireCool <= 0 && this.rockets > 0) {
-      this.fireCool = 0.8;
+      this.fireCool = this.overcharge > 0 ? 0.55 : 0.8;
       this.rockets--;
       this.muzzle = 1;
       this.kick = 1;
@@ -457,7 +511,7 @@ export class Player {
 
   _explode(pos) {
     const radius = 4.0;
-    const damage = 100;
+    const damage = this.overcharge > 0 ? 130 : 100;
     const knock = 16;
     this.fx?.explode(pos);
     this.shake = Math.max(this.shake, 1.0);
@@ -550,7 +604,7 @@ export class Player {
     const ch = document.getElementById('charge');
     if (ch) ch.classList.remove('on');
     if (this.mouseDown && this.fireCool <= 0 && this.cells > 0) {
-      this.fireCool = 0.1;
+      this.fireCool = this.overcharge > 0 ? 0.07 : 0.1;
       this.cells--;
       this.muzzle = 1;
       this.fovPunch = 1.2;
@@ -724,6 +778,8 @@ export class Player {
       weapon: this.weapon, dead: this.dead,
       spd: Math.hypot(this.vel.x, this.vel.z),
       shake: this.shake,
+      airTime: this.airTime,
+      overcharge: this.overcharge,
     };
   }
 }

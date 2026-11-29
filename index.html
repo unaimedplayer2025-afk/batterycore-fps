@@ -31,6 +31,7 @@
   .bar>i{position:absolute;left:0;top:0;bottom:0;display:block;width:100%;transform-origin:left center}
   #hpBar>i{background:#f2f2f0}
   #hpBar.low>i{background:#e10600}
+  #hpBar.gold>i,#arBar.gold>i{background:#f5d76e}
   #arBar>i{background:#8a8a8a}
   #amBar>i{background:#1ea0ff}
   #hpVal,#arVal,#amVal{position:absolute;right:6px;top:-1px;font-size:12px;letter-spacing:.08em;color:#000;mix-blend-mode:difference}
@@ -98,6 +99,11 @@
     border:2px solid #f2f2f0;background:#000;opacity:0}
   #charge.on{opacity:1}
   #charge>i{display:block;height:100%;width:0;background:#1ea0ff}
+  #toast{position:absolute;left:0;right:0;top:18%;text-align:center;
+    font-size:clamp(26px,5.5vw,52px);letter-spacing:.22em;color:#f5d76e;
+    text-shadow:4px 4px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;
+    opacity:0;pointer-events:none;transition:opacity .15s;z-index:4}
+  #toast.on{opacity:1}
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
@@ -125,6 +131,7 @@
   <div id="cross"><b></b></div>
   <div id="charge"><i></i></div>
   <div id="warn">THE SWARM GROWS</div>
+  <div id="toast"></div>
 </div>
 <div id="fade"></div>
 <div class="screen" id="title">
