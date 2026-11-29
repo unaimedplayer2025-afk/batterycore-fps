@@ -31,7 +31,7 @@ Phase 1 ships the launcher, the sword, and the battery gun. The launcher and rif
 
 ## Enemies
 
-Low-poly spider bots: round metal bodies, red glowing eyes, 6–8 procedurally animated legs. They skitter, circle, and leap. On death they burst into black ink and a few red sparks.
+Low-poly spider bots: low-slung metal bodies, red glowing eyes, and 8 jointed legs (2 segments each) with a procedural alternating-tetrapod gait. They skitter in quick bursts, freeze, strafe, turn in place, then crouch and pounce. Armored bots move heavier and slower. On death they burst into black ink and a few red sparks.
 
 **SWARM meter:** bots that stay alive too long slowly fill it; kills drain it. When it runs high, a warning reads THE SWARM GROWS. The dragon transformation is not in Phase 1.
 
@@ -39,7 +39,7 @@ Low-poly spider bots: round metal bodies, red glowing eyes, 6–8 procedurally a
 
 Compact Quake-style loops, not big realistic spaces.
 
-1. **Phase 1 — Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, health and armor pickups on bobbing pads, plus a rare gold BUTCOIN (full health, full ammo, armor, and a short overcharge).
+1. **Phase 1 — Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, spinning parody-coin pickups on bobbing pads: BORK (health), ETHE-REAL (rockets), SOUL (cells), XRIP (armor), and a rare gold BUTCOIN (full refill and a short overcharge). Designs riff on DOGE, ETH, SOL, XRP, and BTC without using the real logos.
 2. Later — crystal cave with bridges.
 3. Later — stormy harbor with docks and ships.
 

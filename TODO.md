@@ -4,7 +4,7 @@
 
 - [x] Design doc and this phase list
 - [x] Sin City look: toon shading, ink outlines (depth + normals Sobel), color isolation, rain, lightning silhouettes, paper grain
-- [x] Courtyard arena: walls, pillars, ramps, raised walkway, 2 jump pads, cross banners, health/armor pickups, rare BUTCOIN
+- [x] Courtyard arena: walls, pillars, ramps, raised walkway, 2 jump pads, cross banners, parody-coin pickups (BORK, ETHE-REAL, SOUL, XRIP, rare BUTCOIN)
 - [x] Fall / void respawn in both arenas (20 dmg, HP floored at 1); bots that fall count as kills
 - [x] Quake-style movement: pointer lock, mouse look, WASD, jump, air control, strafe-jump, weapon bob, landing dip
 - [x] Lightning sword (slash + charged lunge) and battery gun (rapid blue bolts, ink impacts)

@@ -290,15 +290,22 @@ export class Player {
     }
 
     const pk = this.world.tryPickup(this.pos, Q.radius);
-    if (pk === 'health') {
+    if (pk === 'bork' || pk === 'health') {
       this.hp = Math.min(100, this.hp + 40);
-      sfx.pickup();
-    } else if (pk === 'armor') {
+      sfx.coin();
+      this._toast('+40 HP  BORK', '#ffe27a');
+    } else if (pk === 'xrip' || pk === 'armor') {
       this.armor = Math.min(100, this.armor + 50);
-      sfx.pickup();
-    } else if (pk === 'rockets') {
+      sfx.coin();
+      this._toast('+50 ARMOR  XRIP', '#ffffff');
+    } else if (pk === 'ethereal' || pk === 'rockets') {
       this.rockets = Math.min(this.maxRockets, this.rockets + 5);
-      sfx.ammo();
+      sfx.coin();
+      this._toast('+5 ROCKETS  ETHE-REAL', '#d2ccff');
+    } else if (pk === 'soul') {
+      this.cells = Math.min(this.maxCells, this.cells + 40);
+      sfx.coin();
+      this._toast('+40 CELLS  SOUL', '#ffb040');
     } else if (pk === 'butcoin') {
       this.hp = 100;
       this.armor = Math.min(100, this.armor + 75);
@@ -306,13 +313,7 @@ export class Player {
       this.cells = this.maxCells;
       this.overcharge = 10;
       sfx.coin();
-      const toast = document.getElementById('toast');
-      if (toast) {
-        toast.textContent = 'BUTCOIN!';
-        toast.classList.add('on');
-        clearTimeout(this._toastT);
-        this._toastT = setTimeout(() => toast.classList.remove('on'), 1600);
-      }
+      this._toast('BUTCOIN!  FULL REFILL', '#f5d76e');
     }
 
     // weapons: 1 rocket, 2 sword, 3 gun
@@ -728,6 +729,16 @@ export class Player {
       );
       this.vm.rocket.rotation.set(r.x - kick * 0.28, r.y, r.z + kick * 0.06);
     }
+  }
+
+  _toast(text, color = '#f5d76e') {
+    const toast = document.getElementById('toast');
+    if (!toast) return;
+    toast.textContent = text;
+    toast.style.color = color;
+    toast.classList.add('on');
+    clearTimeout(this._toastT);
+    this._toastT = setTimeout(() => toast.classList.remove('on'), 1600);
   }
 
   eyePos() { return this.cam.position; }

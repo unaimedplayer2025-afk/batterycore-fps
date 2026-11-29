@@ -421,10 +421,42 @@ window.__dbg = {
   ammo(n) { if (player.weapon === 1) player.rockets = n; else player.cells = n; },
   rockets(n) { player.rockets = n; },
   clearWave() { swarm.clearAlive(); },
+  spawnWave() { swarm.cleared = false; return swarm.spawnWave(); },
   openGate() { phase = 'gate'; world.openGate(); setObjective('GATE OPEN – GO!'); },
   gotoCave() { phase = 'gate'; world.openGate(); loadCave(); },
   gotoEnd() { phase = 'done'; continuedScreen(); },
   setArena(n) { if (n === 'cave') { phase = 'gate'; loadCave(); } else startGame(true); },
+  lineupCoins() {
+    world.debugLineup(new THREE.Vector3(0, 0.55, 4));
+    player.pos.set(0, 0, 8.6);
+    player.vel.set(0, 0, 0);
+    player.yaw = 0;
+    player.pitch = -0.22;
+    player.airTime = 0;
+    if (player.vm) {
+      for (const k of Object.keys(player.vm)) {
+        if (player.vm[k] && player.vm[k].visible !== undefined) player.vm[k].visible = false;
+      }
+    }
+  },
+  clearLineup() {
+    world.clearLineup();
+    if (player._showWeapon) player._showWeapon();
+  },
+  herdBots(r = 3) {
+    for (const b of swarm.bots) {
+      if (!b.alive) continue;
+      const ang = Math.random() * Math.PI * 2;
+      const d = r + Math.random() * 1.2;
+      const x = player.pos.x + Math.cos(ang) * d;
+      const z = player.pos.z + Math.sin(ang) * d;
+      const gh = world.groundAt(x, z, player.pos.y + 2, 2.5);
+      b.pos.set(x, (gh > -Infinity ? gh : player.pos.y) + 0.22 * b.scale, z);
+      b.vel.set(0, 0, 0);
+      b.state = 'stop';
+      b.stateT = 0.08 + Math.random() * 0.2;
+    }
+  },
   dropBot() {
     const b = swarm.bots.find((x) => x.alive);
     if (!b) return false;

@@ -332,3 +332,151 @@ export function makeButcoin() {
   g.scale.setScalar(1.35);
   return g;
 }
+
+function makeCoinShell({ face, rim, emissive = 0x000000, emI = 0.4, r = 0.36 }) {
+  const g = new THREE.Group();
+  const faceMat = makeToonMaterial({ color: face, emissive, emissiveIntensity: emI });
+  const rimMat = makeToonMaterial({ color: rim, emissive: rim, emissiveIntensity: 0.2 });
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.08, 24), faceMat);
+  coin.rotation.x = Math.PI / 2;
+  addHullOutline(coin, 0.02);
+  const torus = new THREE.Mesh(new THREE.TorusGeometry(r, 0.035, 8, 24), rimMat);
+  g.add(coin, torus);
+  g.rotation.x = -0.3;
+  g.scale.setScalar(1.32);
+  return g;
+}
+
+function bothSides(g, fn) {
+  fn(1);
+  fn(-1);
+}
+
+// DOGE parody: cream coin, derpy cartoon dog (original face, not the meme photo or Ð).
+export function makeBork() {
+  const g = makeCoinShell({ face: 0xf3d5a0, rim: 0xc4a06a, emissive: 0xc9a227, emI: 0.28 });
+  const ink = makeToonMaterial({ color: 0x1a140e });
+  const tongue = makeToonMaterial({ color: 0xe06a7a, emissive: 0x8a2030, emissiveIntensity: 0.25 });
+  const earM = makeToonMaterial({ color: 0x1a140e });
+  bothSides(g, (side) => {
+    const z = 0.05 * side;
+    // floppy ears — one up, one down
+    const earL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), earM);
+    earL.scale.set(0.7, 1.15, 0.35);
+    earL.position.set(-0.2, 0.22, z);
+    earL.rotation.z = 0.7;
+    const earR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), earM);
+    earR.scale.set(0.65, 1.05, 0.35);
+    earR.position.set(0.22, 0.26, z);
+    earR.rotation.z = -0.25;
+    // derpy eyes, slightly uneven
+    const eye = (x, y, s) => {
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.055 * s, 8, 8), ink);
+      e.scale.set(1, 1, 0.45);
+      e.position.set(x, y, z);
+      return e;
+    };
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), ink);
+    nose.scale.set(1.15, 0.8, 0.5);
+    nose.position.set(0.02, -0.02, z);
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 6, 10, Math.PI), ink);
+    smile.position.set(0.02, -0.08, z);
+    smile.rotation.set(0, 0, Math.PI);
+    const tong = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), tongue);
+    tong.scale.set(0.7, 1.15, 0.4);
+    tong.position.set(0.05, -0.16, z);
+    g.add(earL, earR, eye(-0.1, 0.1, 0.95), eye(0.12, 0.12, 1.15), nose, smile, tong);
+  });
+  return g;
+}
+
+// ETH parody: lopsided, slightly droopy diamond. Not the official Ethereum mark.
+export function makeEthereal() {
+  const g = makeCoinShell({ face: 0xd8d4f0, rim: 0x8a86b0, emissive: 0x6a64c8, emI: 0.35 });
+  const gem = makeToonMaterial({ color: 0x6a6ad0, emissive: 0x3a38a0, emissiveIntensity: 0.55 });
+  const ink = makeToonMaterial({ color: 0x161428 });
+  bothSides(g, (side) => {
+    const z = 0.055 * side;
+    const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), gem);
+    d.scale.set(0.85, 1.35, 0.32);
+    d.rotation.z = 0.32;
+    d.position.set(0.03, 0.02, z);
+    addHullOutline(d, 0.012);
+    // a stubbier second facet so it reads "wonky gem", not a logo
+    const d2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), ink);
+    d2.scale.set(0.7, 0.9, 0.28);
+    d2.rotation.z = -0.2;
+    d2.position.set(-0.12, -0.14, z);
+    g.add(d, d2);
+  });
+  return g;
+}
+
+// SOL parody: smirking sun. Sol = sun, not the Solana mark.
+export function makeSoul() {
+  const g = makeCoinShell({ face: 0xf0a04a, rim: 0xc45a18, emissive: 0xd06010, emI: 0.45 });
+  const ink = makeToonMaterial({ color: 0x2a1208 });
+  const rayM = makeToonMaterial({ color: 0xffe08a, emissive: 0xffaa33, emissiveIntensity: 0.5 });
+  bothSides(g, (side) => {
+    const z = 0.05 * side;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16),
+      makeToonMaterial({ color: 0xffe08a, emissive: 0xffaa33, emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    disc.position.z = z * 0.4;
+    g.add(disc);
+    for (let i = 0; i < 10; i++) {
+      const len = (i % 2 === 0) ? 0.12 : 0.08;
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.035, len, 4), rayM);
+      const a = (i / 10) * Math.PI * 2 + 0.12;
+      const rad = 0.2 + (i % 3) * 0.015;
+      ray.position.set(Math.cos(a) * rad, Math.sin(a) * rad, z);
+      ray.rotation.z = a - Math.PI / 2;
+      g.add(ray);
+    }
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), ink);
+    eyeL.scale.set(1, 0.85, 0.4);
+    eyeL.position.set(-0.06, 0.05, z);
+    // wink
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.03), ink);
+    eyeR.position.set(0.07, 0.05, z);
+    eyeR.rotation.z = -0.2;
+    const smirk = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 10, Math.PI * 0.7), ink);
+    smirk.position.set(0.02, -0.04, z);
+    smirk.rotation.set(0, 0, -2.3);
+    g.add(eyeL, eyeR, smirk);
+  });
+  return g;
+}
+
+// XRP parody: a cracked, ripped bold X. Not the Ripple chevron mark.
+export function makeXrip() {
+  const g = makeCoinShell({ face: 0xe8eef2, rim: 0x8aa0b0, emissive: 0x6a90b0, emI: 0.28 });
+  const ink = makeToonMaterial({ color: 0x14181c });
+  bothSides(g, (side) => {
+    const z = 0.055 * side;
+    // one solid stroke of the X
+    const a = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.05), ink);
+    a.rotation.z = 0.7;
+    a.position.z = z;
+    // the other stroke is split — ripped in the middle
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.05), ink);
+    b1.rotation.z = -0.7;
+    b1.position.set(-0.12, 0.11, z);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.05), ink);
+    b2.rotation.z = -0.62;
+    b2.position.set(0.13, -0.12, z);
+    // jagged crack across the face
+    for (const [x, y, w, rot] of [
+      [0.0, 0.02, 0.16, 0.5],
+      [0.08, -0.06, 0.12, -0.4],
+      [-0.08, 0.08, 0.1, 0.15],
+    ]) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(w, 0.018, 0.03), ink);
+      c.position.set(x, y, z);
+      c.rotation.z = rot;
+      g.add(c);
+    }
+    g.add(a, b1, b2);
+  });
+  return g;
+}
+

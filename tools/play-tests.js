@@ -427,6 +427,78 @@ async function withPage(fn) {
       fail('courtyard-void', JSON.stringify({ ms: oob && oob.ms, p: s.p }));
     }
 
+    const toastInfo = async () => page.evaluate(() => ({
+      on: document.getElementById('toast')?.classList.contains('on'),
+      text: document.getElementById('toast')?.textContent || '',
+    }));
+    const walkInto = async (from, target, expect) => {
+      // wait out a previous toast so we don't read a stale banner
+      for (let i = 0; i < 20; i++) {
+        const t = await toastInfo();
+        if (!t.on) break;
+        await sleep(80);
+      }
+      await page.evaluate(({ from, target }) => {
+        __dbg.setPos(from[0], from[1], from[2]);
+        const s = __dbg.snapshot();
+        const yawWant = Math.atan2(-(target[0] - from[0]), -(target[2] - from[2]));
+        __dbg.look((s.p.yaw - yawWant) / 0.0022, (s.p.pitch - 0) / 0.0022);
+      }, { from, target });
+      await sleep(80);
+      await page.keyboard.down('KeyW');
+      let got = null;
+      for (let i = 0; i < 28; i++) {
+        const t = await toastInfo();
+        if (t.on && (!expect || (t.text || '').includes(expect))) { got = t; break; }
+        await sleep(50);
+      }
+      await page.keyboard.up('KeyW');
+      return got || await toastInfo();
+    };
+
+    // BORK (health) — walk in with W
+    await page.evaluate(() => { __dbg.god(false); __dbg.hurt(50, true); });
+    const hpB = (await st(page)).p.hp;
+    let toast = await walkInto([8.5, 0, 5.2], [8.5, 0.35, 7.5], 'BORK');
+    s = await st(page);
+    await snap(page, '30-bork');
+    if (s.p.hp > hpB && s.p.hp <= 100 && (toast.text || '').includes('BORK')) {
+      pass('bork', 'hp ' + hpB + ' -> ' + s.p.hp + '  ' + toast.text);
+    } else fail('bork', JSON.stringify({ hpB, toast, p: s.p }));
+
+    // ETHE-REAL (rockets)
+    await page.evaluate(() => { __dbg.rockets(8); __dbg.setWeapon(1); });
+    toast = await walkInto([2.2, 0, 3.5], [4.5, 0.35, 3.5], 'ETHE-REAL');
+    s = await st(page);
+    await snap(page, '31-ethereal');
+    if (s.p.rockets >= 13 && (toast.text || '').includes('ETHE-REAL')) {
+      pass('ethereal', 'rockets=' + s.p.rockets + '  ' + toast.text);
+    } else fail('ethereal', JSON.stringify({ toast, p: s.p }));
+
+    // SOUL (battery cells)
+    await page.evaluate(() => { __dbg.setWeapon(3); __dbg.ammo(20); });
+    toast = await walkInto([-6.5, 0, -6.7], [-6.5, 0.35, -9.0], 'SOUL');
+    s = await st(page);
+    await snap(page, '32-soul');
+    if (s.p.cells >= 60 && (toast.text || '').includes('SOUL')) {
+      pass('soul', 'cells=' + s.p.cells + '  ' + toast.text);
+    } else fail('soul', JSON.stringify({ toast, p: s.p }));
+
+    // XRIP (armor) on the SE balcony
+    await page.evaluate(() => { /* armor starts 0 or leftover */ });
+    toast = await walkInto([10, 5.2, -13.2], [10, 5.55, -15.4], 'XRIP');
+    s = await st(page);
+    await snap(page, '33-xrip');
+    if (s.p.armor >= 50 && (toast.text || '').includes('XRIP')) {
+      pass('xrip', 'armor=' + s.p.armor + '  ' + toast.text);
+    } else fail('xrip', JSON.stringify({ toast, p: s.p }));
+
+    // lineup of all five coins for the report shot
+    await page.evaluate(() => { __dbg.lineupCoins(); });
+    await sleep(250);
+    await snap(page, '30-parody-coins');
+    await page.evaluate(() => { __dbg.clearLineup(); });
+
     // BUTCOIN: rare gold coin, full health, full ammo, overcharge.
     await page.evaluate(() => {
       __dbg.god(false);
@@ -436,19 +508,19 @@ async function withPage(fn) {
       __dbg.setPos(-14.0, 3.85, -2.4);
     });
     await sleep(350);
-    let s = await st(page);
-    const toast = await page.evaluate(() => document.getElementById('toast')?.classList.contains('on'));
+    s = await st(page);
+    toast = await toastInfo();
     await snap(page, '27-butcoin');
-    if (s.p.hp === 100 && s.p.rockets === 25 && s.p.overcharge > 8 && toast) {
+    if (s.p.hp === 100 && s.p.rockets === 25 && s.p.overcharge > 8 && toast.on && toast.text.includes('BUTCOIN')) {
       pass('butcoin', 'hp=' + s.p.hp + ' rockets=' + s.p.rockets + ' armor=' + s.p.armor + ' oc=' + s.p.overcharge.toFixed(1));
     } else {
-      fail('butcoin', JSON.stringify({ toast, p: s.p, pickups: (s.pickups || []).filter((p) => p.kind === 'butcoin') }));
+      fail('butcoin', JSON.stringify({ toast, p: s.p, pickups: (s.pickups || []).filter((x) => x.kind === 'butcoin') }));
     }
 
     // Cave: walk off a platform with the keyboard; respawn onto a platform within 2s.
     await page.evaluate(() => { __dbg.gotoCave(); });
     await sleep(450);
-    await page.evaluate(() => { __dbg.god(false); __dbg.setPos(3.1, 2.16, 3.2); });
+    await page.evaluate(() => { __dbg.god(false); __dbg.setPos(3.1, 2.16, 5.4); });
     await face(-Math.PI / 2, 0);
     const hpCave = (await st(page)).p.hp;
     await page.keyboard.down('KeyW');
@@ -476,7 +548,7 @@ async function withPage(fn) {
       __dbg.god(false);
       __dbg.rockets(10);
       __dbg.setWeapon(1);
-      __dbg.setPos(3.1, 2.16, 3.2);
+      __dbg.setPos(3.1, 2.16, 5.4);
     });
     await face(-Math.PI / 2, -0.9);
     await sleep(200);
@@ -511,6 +583,11 @@ async function withPage(fn) {
 
     // A bot that falls in the cave dies and counts toward the wave.
     s = await st(page);
+    if (s.remain <= 0) {
+      await page.evaluate(() => { if (__dbg.spawnWave) __dbg.spawnWave(); });
+      await sleep(200);
+      s = await st(page);
+    }
     const kills0 = s.kills, remain0 = s.remain;
     const dropped = await page.evaluate(() => __dbg.dropBot());
     await sleep(400);

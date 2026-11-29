@@ -100,8 +100,10 @@
   #charge.on{opacity:1}
   #charge>i{display:block;height:100%;width:0;background:#1ea0ff}
   #toast{position:absolute;left:0;right:0;top:18%;text-align:center;
-    font-size:clamp(26px,5.5vw,52px);letter-spacing:.22em;color:#f5d76e;
-    text-shadow:4px 4px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;
+    font-size:clamp(20px,4.4vw,42px);letter-spacing:.14em;color:#f5d76e;
+    white-space:nowrap;
+    -webkit-text-stroke:2px #000;paint-order:stroke fill;
+    text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;
     opacity:0;pointer-events:none;transition:opacity .15s;z-index:4}
   #toast.on{opacity:1}
 </style>

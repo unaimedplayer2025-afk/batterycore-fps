@@ -4,7 +4,7 @@ A browser first-person shooter with a Quake 3 feel and a Sin City comic look. Yo
 
 The courtyard has three waves, then a gate opens into a crystal cave (three more waves, including armored bots). After the cave, a "To be continued — The Harbor" panel; the harbor and dragon are still later.
 
-Falling off the map in either arena teleports you back to the nearest safe platform with a bit of damage (you cannot die from a fall). Look for a rare gold **BUTCOIN** — a Bitcoin parody with a B-shaped cartoon butt — for a full refill and a short overcharge.
+Falling off the map in either arena teleports you back to the nearest safe platform with a bit of damage (you cannot die from a fall). Pickups are parody crypto coins: **BORK** (health), **ETHE-REAL** (rockets), **SOUL** (battery cells), **XRIP** (armor), and a rare gold **BUTCOIN** (full refill and a short overcharge). They are original riffs, not the real logos.
 
 **Play:** [https://unaimedplayer2025-afk.github.io/batterycore-fps/](https://unaimedplayer2025-afk.github.io/batterycore-fps/)
 

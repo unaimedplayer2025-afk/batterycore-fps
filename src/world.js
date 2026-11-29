@@ -1,7 +1,7 @@
 // Courtyard arena, collision, pickups, rain, jump pads.
 import * as THREE from 'three';
 import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js';
-import { makeRocketCrate, makeButcoin } from './weapons.js';
+import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js';
 
 const INNER = 18; // half-extent of the playable floor
 
@@ -280,13 +280,13 @@ export class World {
 
     // Pickups
     this._safe(0, 0, 8);
-    this._makePickup('health', new THREE.Vector3(0, wy + 0.55, walkZ));
-    this._makePickup('health', new THREE.Vector3(8.5, 0.35, 7.5));
-    this._makePickup('health', new THREE.Vector3(-7.5, 0.35, -3.5));
-    this._makePickup('armor', new THREE.Vector3(bx, by + 0.55, bz));
-    this._makePickup('rockets', new THREE.Vector3(4.5, 0.35, 3.5));
-    this._makePickup('rockets', new THREE.Vector3(-6.5, 0.35, -9.0));
-    this._makePickup('rockets', new THREE.Vector3(-12.5, 3.6 + 0.45, -4));
+    this._makePickup('bork', new THREE.Vector3(0, wy + 0.55, walkZ));
+    this._makePickup('bork', new THREE.Vector3(8.5, 0.35, 7.5));
+    this._makePickup('bork', new THREE.Vector3(-7.5, 0.35, -3.5));
+    this._makePickup('xrip', new THREE.Vector3(bx, by + 0.55, bz));
+    this._makePickup('ethereal', new THREE.Vector3(4.5, 0.35, 3.5));
+    this._makePickup('soul', new THREE.Vector3(-6.5, 0.35, -9.0));
+    this._makePickup('ethereal', new THREE.Vector3(-12.5, 3.6 + 0.45, -4));
     this._makePickup('butcoin', new THREE.Vector3(-14.0, 3.6 + 0.55, -2.4));
 
     // Sky / fog backdrop — a dark dome
@@ -371,38 +371,17 @@ export class World {
     const g = new THREE.Group();
     g.position.copy(pos);
     let body;
-    if (kind === 'health') {
-      // white pack with a red cross
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.55),
-        makeToonMaterial({ color: 0xeeeeee }));
-      g.add(box);
-      addHullOutline(box, 0.03);
-      const crossMat = makeToonMaterial({ color: 0x111111, emissive: 0xe10600, emissiveIntensity: 0.9 });
-      const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.12), crossMat);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.12), crossMat);
-      a.position.y = 0.05; b.position.y = 0.05;
-      g.add(a, b);
-      body = box;
-    } else if (kind === 'rockets') {
-      const crate = makeRocketCrate();
-      g.add(crate);
-      body = crate;
-    } else if (kind === 'butcoin') {
-      const coin = makeButcoin();
-      g.add(coin);
-      body = coin;
-    } else {
-      // armor: dark plate with blue cell
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.35),
-        makeToonMaterial({ color: 0x4a4a4a }));
-      g.add(box);
-      addHullOutline(box, 0.03);
-      const cell = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.12),
-        makeToonMaterial({ color: 0x041018, emissive: 0x1ea0ff, emissiveIntensity: 1.1 }));
-      cell.position.z = 0.2;
-      g.add(cell);
-      body = box;
-    }
+    const makers = {
+      bork: makeBork,
+      ethereal: makeEthereal,
+      soul: makeSoul,
+      xrip: makeXrip,
+      butcoin: makeButcoin,
+    };
+    const fn = makers[kind] || makeBork;
+    const coin = fn();
+    g.add(coin);
+    body = coin;
     this.group.add(g);
     this.pickups.push({
       kind, pos: pos.clone(), mesh: g, alive: true, respawn: 0,
@@ -479,7 +458,7 @@ export class World {
       }
       p.bob += dt;
       p.mesh.position.y = p.pos.y + Math.sin(p.bob * 2.2) * 0.12;
-      p.mesh.rotation.y += dt * (p.kind === 'butcoin' ? 2.8 : 1.4);
+      p.mesh.rotation.y += dt * 2.8;
     }
 
     if (this.gate && this.gate.open && this.gate.doors) {
@@ -655,6 +634,34 @@ export class World {
       }
     }
     return null;
+  }
+
+  debugLineup(origin) {
+    const makers = [makeBork, makeEthereal, makeSoul, makeXrip, makeButcoin];
+    if (this._lineup) {
+      for (const m of this._lineup) this.group.remove(m);
+    }
+    this._lineup = [];
+    const o = origin || new THREE.Vector3(0, 0.55, 4);
+    makers.forEach((fn, i) => {
+      const g = fn();
+      g.position.set(o.x + (i - 2) * 1.4, o.y, o.z);
+      g.rotation.x = -0.2;
+      g.rotation.y = 0.4;
+      this.group.add(g);
+      this._lineup.push(g);
+    });
+    for (const p of this.pickups) p.mesh.visible = false;
+  }
+
+  clearLineup() {
+    if (this._lineup) {
+      for (const m of this._lineup) this.group.remove(m);
+      this._lineup = [];
+    }
+    for (const p of this.pickups) {
+      if (p.alive) p.mesh.visible = true;
+    }
   }
 
   tryPickup(pos, rad) {
@@ -902,13 +909,13 @@ export class World {
       hang.rotation.z = Math.PI;
     }
 
-    // Pickups — medium health in easy reach, rockets, armor
-    this._makePickup('health', new THREE.Vector3(0, 2.35, 14.2));
-    this._makePickup('health', new THREE.Vector3(-11.2, 3.6, 3.2));
-    this._makePickup('health', new THREE.Vector3(0, 5.9, -10.5));
-    this._makePickup('rockets', new THREE.Vector3(0, 2.35, 3.2));
-    this._makePickup('rockets', new THREE.Vector3(11.2, 3.6, -0.6));
-    this._makePickup('armor', new THREE.Vector3(0, 4.2, -17.4));
+    // Pickups — parody coins: BORK health, ETHE-REAL rockets, SOUL cells, XRIP armor, rare BUTCOIN
+    this._makePickup('bork', new THREE.Vector3(0, 2.35, 14.2));
+    this._makePickup('bork', new THREE.Vector3(-11.2, 3.6, 3.2));
+    this._makePickup('bork', new THREE.Vector3(0, 5.9, -10.5));
+    this._makePickup('ethereal', new THREE.Vector3(0, 2.35, 3.2));
+    this._makePickup('soul', new THREE.Vector3(11.2, 3.6, -0.6));
+    this._makePickup('xrip', new THREE.Vector3(0, 4.2, -17.4));
     this._makePickup('butcoin', new THREE.Vector3(-4.2, 4.05, -7.0));
 
     // Blue rim lights along the drop
