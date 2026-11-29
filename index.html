@@ -83,35 +83,42 @@
   .screen.framed::after{
     content:"";
     position:absolute;inset:0;
-    background:url("./assets/art/hud_frame.webp") center / 100% 100% no-repeat;
+    background:url("./assets/art/hud_frame.webp?v=title2") center / 100% 100% no-repeat;
     pointer-events:none;
     z-index:1;
   }
   .screen.framed > *{position:relative;z-index:2}
 
-  /* John's painted title card: contain, never cropped; blurred fill on the sides */
+  /* John's painted title card: contain, never cropped; pre-blurred fill (no CSS filter —
+     a live filter on a full-screen layer can swallow clicks in Windows Chrome/Edge). */
   #title.splash{
     display:block;
     background:#000;
     cursor:pointer;
+    z-index:20;
+    overflow:hidden;
+    pointer-events:auto;
+    touch-action:manipulation;
   }
   #title.splash::after{content:none}
+  #title .title-bg,
+  #title .title-picture,
+  #title .title-art,
+  #title .title-start{
+    pointer-events:none;
+  }
   #title .title-bg{
-    position:absolute;inset:-12%;
-    background:#000 url("./assets/art/title.jpg") center / cover no-repeat;
-    background-image:image-set(url("./assets/art/title.webp") type("image/webp"), url("./assets/art/title.jpg") type("image/jpeg"));
+    position:absolute;inset:0;
+    background:#000 url("./assets/art/title-blur.jpg?v=title2") center / cover no-repeat;
+    background-image:image-set(url("./assets/art/title-blur.webp?v=title2") type("image/webp"), url("./assets/art/title-blur.jpg?v=title2") type("image/jpeg"));
     background-size:cover;
     background-position:center;
-    filter:blur(36px) brightness(0.28) saturate(0.7);
-    transform:scale(1.12);
     z-index:0;
-    pointer-events:none;
   }
   #title .title-picture{
     position:absolute;inset:0;
     display:flex;align-items:center;justify-content:center;
     z-index:1;
-    pointer-events:none;
   }
   #title .title-art{
     display:block;
@@ -128,11 +135,9 @@
     left:calc(50% + min(50vw, 50vh * 1008 / 1792) + 16px);
     right:16px;
     text-align:center;
-    pointer-events:none;
     font-size:clamp(16px, 2.2vw, 26px);
     text-shadow:0 2px 0 #000, 0 0 10px #000, 0 0 18px #000;
   }
-  /* Narrow / tall: not enough side gutter, sit the prompt under the art */
   @media (max-aspect-ratio: 1/1){
     #title .title-picture{inset:0 0 58px 0}
     #title .title-start{left:0;right:0;bottom:12px}
@@ -151,10 +156,10 @@
   .endTitle.win{color:#1ea0ff}
   .sub{margin-top:10px;letter-spacing:.2em;font-size:16px}
 
-  #mute{position:fixed;right:14px;top:10px;z-index:6;pointer-events:auto;cursor:pointer;
+  #mute{position:fixed;right:14px;top:10px;z-index:21;pointer-events:auto;cursor:pointer;
     font-size:13px;letter-spacing:.2em;color:#aaa;opacity:.8}
   #mute:hover{color:#fff}
-  #fps{position:fixed;left:10px;top:8px;z-index:6;font-size:11px;letter-spacing:.14em;color:#888;pointer-events:none}
+  #fps{position:fixed;left:10px;top:8px;z-index:21;font-size:11px;letter-spacing:.14em;color:#888;pointer-events:none}
 
   #charge{position:absolute;left:50%;bottom:28%;width:120px;height:8px;transform:translateX(-50%);
     border:2px solid #f2f2f0;background:#000;opacity:0}
@@ -168,7 +173,7 @@
     opacity:0;pointer-events:none;transition:opacity .15s;z-index:4}
   #toast.on{opacity:1}
 </style>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js?v=title2", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body class="menu">
 <canvas id="c"></canvas>
@@ -200,8 +205,8 @@
 <div class="screen splash" id="title">
   <div class="title-bg" aria-hidden="true"></div>
   <picture class="title-picture">
-    <source srcset="./assets/art/title.webp" type="image/webp">
-    <img class="title-art" src="./assets/art/title.jpg" alt="BATTERYCORE FPS — Stop the Swarm">
+    <source srcset="./assets/art/title.webp?v=title2" type="image/webp">
+    <img class="title-art" src="./assets/art/title.jpg?v=title2" alt="BATTERYCORE FPS — Stop the Swarm">
   </picture>
   <div class="press title-start">CLICK TO START</div>
 </div>
@@ -224,6 +229,6 @@
 </div>
 <div id="mute">M SOUND ON</div>
 <div id="fps"></div>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/main.js?v=title2"></script>
 </body>
 </html>

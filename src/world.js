@@ -1,8 +1,8 @@
 // Courtyard arena, collision, pickups, rain, jump pads.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js';
-import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js';
-import { applyBoxUVs, TILE, makeSkySphere } from './art.js';
+import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js?v=title2';
+import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js?v=title2';
+import { applyBoxUVs, TILE, makeSkySphere } from './art.js?v=title2';
 
 const INNER = 18; // half-extent of the playable floor
 

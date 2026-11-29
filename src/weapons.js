@@ -1,7 +1,7 @@
 // CC0 viewmodel loading / restyle, plus a procedural lightning sword and rocket.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeToonMaterial, addHullOutline } from './comic.js';
+import { makeToonMaterial, addHullOutline } from './comic.js?v=title2';
 
 const loader = new GLTFLoader();
 

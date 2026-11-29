@@ -1,8 +1,8 @@
 // Quake-style movement, mouse look, weapons, viewmodels.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js';
-import { sfx } from './audio.js';
-import { makeLightningSword, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js';
+import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js?v=title2';
+import { sfx } from './audio.js?v=title2';
+import { makeLightningSword, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js?v=title2';
 
 const Q = {
   gravity: 26,

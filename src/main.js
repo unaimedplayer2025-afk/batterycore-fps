@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { ComicComposer, lightU } from './comic.js';
-import { World } from './world.js';
-import { Player } from './player.js';
-import { Swarm } from './bots.js';
-import { FX } from './fx.js';
-import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js';
-import { loadWeaponModels } from './weapons.js';
-import { loadArtTextures } from './art.js';
+import { ComicComposer, lightU } from './comic.js?v=title2';
+import { World } from './world.js?v=title2';
+import { Player } from './player.js?v=title2';
+import { Swarm } from './bots.js?v=title2';
+import { FX } from './fx.js?v=title2';
+import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js?v=title2';
+import { loadWeaponModels } from './weapons.js?v=title2';
+import { loadArtTextures } from './art.js?v=title2';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('q') === 'low';
@@ -81,17 +81,22 @@ function show(id) {
 }
 
 function startGame(fresh) {
-  startAudio();
-  if (fresh) {
-    phase = 'fight';
-    world.closeGate();
-    world.setArena('courtyard');
-    scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
-    player.reset();
-    swarm.reset('courtyard');
-    swarm.fast = FAST;
-    swarm.spawnWave();
-    setObjective(waveText());
+  // Always enter play, even if audio or pointer lock fails.
+  try { startAudio(); } catch (e) { console.warn('audio start failed', e); }
+  try {
+    if (fresh) {
+      phase = 'fight';
+      world.closeGate();
+      world.setArena('courtyard');
+      scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
+      player.reset();
+      swarm.reset('courtyard');
+      swarm.fast = FAST;
+      swarm.spawnWave();
+      setObjective(waveText());
+    }
+  } catch (e) {
+    console.warn('start reset failed', e);
   }
   mode = 'play';
   show(null);
@@ -207,8 +212,12 @@ function projectMarker() {
 
 function requestLock() {
   if (lookFallback) return;
-  if (document.pointerLockElement !== canvas) {
-    canvas.requestPointerLock?.();
+  if (document.pointerLockElement === canvas) return;
+  try {
+    const p = canvas.requestPointerLock?.();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (e) {
+    console.warn('pointer lock failed', e);
   }
 }
 
@@ -234,8 +243,8 @@ function pause() {
 
 function resume() {
   if (mode !== 'pause') return;
-  startAudio();
-  setPaused(false);
+  try { startAudio(); } catch (e) { console.warn('audio start failed', e); }
+  try { setPaused(false); } catch (e) {}
   mode = 'play';
   show(null);
   lockWanted = true;
@@ -254,7 +263,11 @@ document.addEventListener('keydown', (e) => {
     else if (mode === 'pause') resume();
     return;
   }
-  if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) { startGame(true); return; }
+  if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+    e.preventDefault();
+    startGame(true);
+    return;
+  }
   if (mode === 'pause' && e.code === 'Enter') { resume(); return; }
   if (mode === 'dead' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { startGame(true); return; }
   if (mode === 'continued' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { returnToTitle(); return; }
@@ -291,11 +304,17 @@ document.addEventListener('mousemove', (e) => {
   }
 });
 
+let hadPointerLock = false;
 document.addEventListener('pointerlockchange', () => {
-  if (mode === 'play' && lockWanted && document.pointerLockElement !== canvas && !lookFallback) {
-    // escaped pointer lock — pause
+  const locked = document.pointerLockElement === canvas;
+  // Only pause when the lock is *lost*, not when a request fails to acquire it.
+  if (hadPointerLock && !locked && mode === 'play' && lockWanted && !lookFallback) {
     pause();
   }
+  hadPointerLock = locked;
+});
+document.addEventListener('pointerlockerror', () => {
+  // Stay in play; the next canvas click will try again.
 });
 
 document.addEventListener('wheel', (e) => {
@@ -305,7 +324,21 @@ document.addEventListener('wheel', (e) => {
   player.setWeapon(next);
 }, { passive: false });
 
-document.getElementById('title').addEventListener('click', () => startGame(true));
+function isMuteTarget(t) {
+  return !!(t && (t.id === 'mute' || (t.closest && t.closest('#mute'))));
+}
+function onTitleStart(e) {
+  if (mode !== 'title') return;
+  if (e && isMuteTarget(e.target)) return;
+  if (e && e.cancelable) e.preventDefault();
+  startGame(true);
+}
+const titleEl = document.getElementById('title');
+for (const ev of ['pointerdown', 'click', 'touchstart']) {
+  titleEl.addEventListener(ev, onTitleStart, { passive: false });
+  document.addEventListener(ev, onTitleStart, { capture: true, passive: false });
+}
+window.__startFromTitle = onTitleStart;
 document.getElementById('pause').addEventListener('click', () => resume());
 document.getElementById('dead').addEventListener('click', () => startGame(true));
 document.getElementById('cont').addEventListener('click', () => returnToTitle());

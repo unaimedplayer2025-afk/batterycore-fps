@@ -78,10 +78,14 @@ function playMusic() {
 // Resume the audio context on first input and start the loop. Autoplay requires this click.
 export function startAudio() {
   started = true;
-  ac();
-  ensureMusic();
-  applyMusicGain();
-  playMusic();
+  try {
+    ac();
+    ensureMusic();
+    applyMusicGain();
+    playMusic();
+  } catch (e) {
+    console.warn('audio start failed', e);
+  }
 }
 
 // While the pause menu is open, keep the track going at a lower level.

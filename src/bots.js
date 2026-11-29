@@ -1,7 +1,7 @@
 // Spider bots: low-slung body, 8 jointed legs, skittering tetrapod gait.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline } from './comic.js';
-import { sfx } from './audio.js';
+import { makeToonMaterial, addHullOutline } from './comic.js?v=title2';
+import { sfx } from './audio.js?v=title2';
 
 const STAND_H = 0.22; // body-center height above the floor (low-slung)
 const _tmpV = new THREE.Vector3();
