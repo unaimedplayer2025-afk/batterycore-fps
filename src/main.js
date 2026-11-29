@@ -4,7 +4,7 @@ import { World } from './world.js';
 import { Player } from './player.js';
 import { Swarm } from './bots.js';
 import { FX } from './fx.js';
-import { initAudio, startMusic, toggleMute, musicPlaying, sfx, isAudioStarted } from './audio.js';
+import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted } from './audio.js';
 import { loadWeaponModels } from './weapons.js';
 
 const params = new URLSearchParams(location.search);
@@ -40,13 +40,18 @@ loadWeaponModels().then((models) => player.attachModels(models)).catch((e) => co
 
 initAudio();
 
-let mode = 'title'; // title, play, pause, dead
+let mode = 'title'; // title, play, pause, dead, continued
 let quality = START_QUALITY;
 let pr = quality === 0 ? 0.55 : quality === 1 ? 0.75 : Math.min(1, window.devicePixelRatio || 1);
 let time = 0, acc = 0, frames = 0, fps = 60, fpsT = 0, fpsN = 0;
 let last = performance.now();
 let lockWanted = false;
 const lookFallback = TEST;
+const FAST = params.has('fast');
+let phase = 'fight'; // fight, gate, cave, done
+let objective = '';
+const COURTYARD_FOG = 0x0b0b0e;
+const CAVE_FOG = 0x060814;
 
 function setSize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -66,24 +71,135 @@ window.addEventListener('resize', setSize);
 setSize();
 
 function show(id) {
-  for (const s of ['title', 'pause', 'dead']) {
-    document.getElementById(s).classList.toggle('off', s !== id);
+  for (const s of ['title', 'pause', 'dead', 'cont']) {
+    const el = document.getElementById(s);
+    if (el) el.classList.toggle('off', s !== id);
   }
   document.body.classList.toggle('menu', id !== null);
   document.getElementById('hud').classList.toggle('on', id === null && mode === 'play');
 }
 
 function startGame(fresh) {
-  startMusic();
+  startAudio();
   if (fresh) {
+    phase = 'fight';
+    world.closeGate();
+    world.setArena('courtyard');
+    scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
     player.reset();
-    swarm.reset();
+    swarm.reset('courtyard');
+    swarm.fast = FAST;
     swarm.spawnWave();
+    setObjective(waveText());
   }
   mode = 'play';
   show(null);
   lockWanted = true;
   requestLock();
+}
+
+function waveText() {
+  const remain = swarm.remaining();
+  const label = world.arenaName === 'cave' ? 'CAVE WAVE' : 'WAVE';
+  return label + ' ' + swarm.wave + '/' + swarm.wavesMax + '  –  KILL ' + remain + ' BOT' + (remain === 1 ? '' : 'S');
+}
+
+function setObjective(text) {
+  objective = text;
+  const el = document.getElementById('obj');
+  if (el) {
+    el.textContent = text;
+    el.classList.toggle('gate', text.includes('GATE'));
+  }
+}
+
+function onWavesCleared(arena) {
+  if (arena === 'courtyard') {
+    phase = 'gate';
+    swarm.meter = 0;
+    const warn = document.getElementById('warn');
+    if (warn) warn.classList.remove('on');
+    world.openGate();
+    sfx.gate();
+    setObjective('GATE OPEN – GO!');
+  } else if (arena === 'cave') {
+    phase = 'done';
+    setObjective('TO BE CONTINUED');
+    continuedScreen();
+  }
+}
+swarm.onClear = onWavesCleared;
+
+function continuedScreen() {
+  mode = 'continued';
+  lockWanted = false;
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  show('cont');
+}
+
+let caveLoading = false;
+function loadCave() {
+  if (caveLoading || world.arenaName === 'cave') return;
+  caveLoading = true;
+  const fade = document.getElementById('fade');
+  if (fade) fade.classList.add('on');
+  setTimeout(() => {
+    world.setArena('cave');
+    scene.fog = new THREE.FogExp2(CAVE_FOG, 0.02);
+    player.pos.copy(world.spawn);
+    player.vel.set(0, 0, 0);
+    player.yaw = world.spawnYaw || 0;
+    player.pitch = 0;
+    player.onGround = true;
+    player.lastSafe.copy(world.spawn);
+    player.invuln = 0.8;
+    swarm.reset('cave');
+    swarm.fast = FAST;
+    swarm.spawnWave();
+    phase = 'cave';
+    setObjective(waveText());
+    caveLoading = false;
+    if (fade) fade.classList.remove('on');
+  }, 320);
+}
+
+function returnToTitle() {
+  world.closeGate();
+  world.setArena('courtyard');
+  scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
+  phase = 'fight';
+  caveLoading = false;
+  mode = 'title';
+  show('title');
+}
+
+function projectMarker() {
+  const el = document.getElementById('mark');
+  if (!el) return;
+  if (phase !== 'gate' || world.arenaName !== 'courtyard') {
+    el.classList.remove('on');
+    return;
+  }
+  const z = (world.gate && world.gate.innerZ) || -18;
+  const v = new THREE.Vector3(0, 4.0, z + 2.4);
+  v.project(camera);
+  const onScreen = v.z < 1 && Math.abs(v.x) < 0.85 && Math.abs(v.y) < 0.75;
+  if (onScreen) {
+    // the 3D arrow is already in view
+    el.classList.remove('on');
+    return;
+  }
+  el.classList.add('on');
+  let x = (v.x * 0.5 + 0.5) * window.innerWidth;
+  let y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+  if (v.z > 1) {
+    x = v.x < 0 ? 28 : window.innerWidth - 28;
+    y = Math.max(90, Math.min(window.innerHeight - 80, y));
+  }
+  x = Math.max(18, Math.min(window.innerWidth - 18, x));
+  y = Math.max(80, Math.min(window.innerHeight - 40, y));
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
 }
 
 function requestLock() {
@@ -112,7 +228,7 @@ function pause() {
 
 function resume() {
   if (mode !== 'pause') return;
-  startMusic();
+  startAudio();
   mode = 'play';
   show(null);
   lockWanted = true;
@@ -134,6 +250,7 @@ document.addEventListener('keydown', (e) => {
   if (mode === 'title' && (e.code === 'Enter' || e.code === 'Space')) { startGame(true); return; }
   if (mode === 'pause' && e.code === 'Enter') { resume(); return; }
   if (mode === 'dead' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { startGame(true); return; }
+  if (mode === 'continued' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { returnToTitle(); return; }
   if (mode !== 'play' || player.dead) return;
   player.keys.add(e.code);
   if (e.code === 'Space') { e.preventDefault(); player.jumpPressed(); }
@@ -148,6 +265,7 @@ canvas.addEventListener('mousedown', (e) => {
   if (mode === 'title') { startGame(true); return; }
   if (mode === 'pause') { resume(); return; }
   if (mode === 'dead') { startGame(true); return; }
+  if (mode === 'continued') { returnToTitle(); return; }
   if (mode === 'play') {
     if (!lookFallback && document.pointerLockElement !== canvas) requestLock();
     player.mouseDown = true;
@@ -183,6 +301,7 @@ document.addEventListener('wheel', (e) => {
 document.getElementById('title').addEventListener('click', () => startGame(true));
 document.getElementById('pause').addEventListener('click', () => resume());
 document.getElementById('dead').addEventListener('click', () => startGame(true));
+document.getElementById('cont').addEventListener('click', () => returnToTitle());
 
 // ----- HUD -----
 function hud() {
@@ -198,7 +317,10 @@ function hud() {
   document.getElementById('amBar').querySelector('i').style.transform = `scaleX(${ammo < 0 ? 1 : ammo / maxA})`;
   document.getElementById('swBar').querySelector('i').style.transform = `scaleX(${swarm.meter / 100})`;
   document.getElementById('swBar').classList.toggle('hot', swarm.meter >= 70);
-  document.getElementById('wvLbl').textContent = 'WAVE ' + Math.max(1, swarm.wave);
+  document.getElementById('wvLbl').textContent = (world.arenaName === 'cave' ? 'CAVE ' : '') +
+    'WAVE ' + Math.max(1, swarm.wave) + '/' + swarm.wavesMax;
+  if (phase === 'fight' || phase === 'cave') setObjective(waveText());
+  projectMarker();
 }
 
 // ----- quality -----
@@ -250,6 +372,7 @@ function frame(now) {
     swarm.update(dt, player);
     hud();
     if (player.dead && mode === 'play') die();
+    if (phase === 'gate' && world.inGate(player.pos)) loadCave();
     viewCam.fov = Math.max(60, camera.fov - 22);
     viewCam.updateProjectionMatrix();
     composer.camera = camera;
@@ -270,8 +393,10 @@ window.__dbg = {
   snapshot() {
     return {
       mode, frames, fps, time, quality,
-      music: musicPlaying(), muted: false,
-      swarm: swarm.meter, wave: swarm.wave, kills: swarm.kills,
+      music: false, muted: isMuted(),
+      swarm: swarm.meter, wave: swarm.wave, wavesMax: swarm.wavesMax,
+      kills: swarm.kills, remain: swarm.remaining(),
+      arena: world.arenaName, phase, objective, gateOpen: !!(world.gate && world.gate.open),
       bots: swarm.snapshot(),
       p: player.snapshot(),
       pads: world.pads.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z })),
@@ -291,6 +416,11 @@ window.__dbg = {
   setSwarm(v) { swarm.meter = Math.max(0, Math.min(100, v)); },
   ammo(n) { if (player.weapon === 1) player.rockets = n; else player.cells = n; },
   rockets(n) { player.rockets = n; },
+  clearWave() { swarm.clearAlive(); },
+  openGate() { phase = 'gate'; world.openGate(); setObjective('GATE OPEN – GO!'); },
+  gotoCave() { phase = 'gate'; world.openGate(); loadCave(); },
+  gotoEnd() { phase = 'done'; continuedScreen(); },
+  setArena(n) { if (n === 'cave') { phase = 'gate'; loadCave(); } else startGame(true); },
 };
 window.__ready = true;
 

@@ -9,17 +9,18 @@
 - [x] Lightning sword (slash + charged lunge) and battery gun (rapid blue bolts, ink impacts)
 - [x] Spider bot waves with procedural legs, ink-death bursts, SWARM meter and warning (no dragon)
 - [x] Comic HUD, title / pause / death / restart
-- [x] Battle track + mute, synthesized SFX (no Wadget)
+- [x] Synthesized SFX, M mutes sound (no music, no Wadget)
 - [x] Auto quality scaling, ~60fps target
 - [x] Playwright pass on the live URL, screenshots in shots/
 - [x] Publish to GitHub Pages at /batterycore-fps/
 
 ## Phase 2 — Cave arena and more combat
 
-- [ ] Crystal cave arena with bridges and vertical routes
+- [x] Crystal cave arena with bridges and vertical routes
+- [x] Courtyard 3-wave clear, exit gate, and progression HUD
 - [x] Arc rocket / Q3 rocket launcher (splash + rocket jump) — moved into Phase 1
 - [ ] Overcharge blast
-- [ ] Armored / larger bots
+- [x] Armored / larger bots
 - [ ] Ammo and armor route polish
 
 ## Phase 3 — Harbor

@@ -8,13 +8,20 @@ const INNER = 18; // half-extent of the playable floor
 export class World {
   constructor(scene) {
     this.scene = scene;
-    this.boxes = [];   // solid AABB {min:Vector3, max:Vector3}
-    this.ramps = [];   // {minx,maxx,minz,maxz, y0,y1, axis:'x'|'z', dir:1|-1}
-    this.pads = [];    // {pos, radius, kick:Vector3, mesh}
+    this.boxes = [];
+    this.ramps = [];
+    this.pads = [];
     this.pickups = [];
     this.decals = [];
+    this.arenas = {};
     this.group = new THREE.Group();
-    scene.add(this.group);
+    this.fallY = -20;
+    this.spawn = new THREE.Vector3(0, 0, 8);
+    this.spawnYaw = 0;
+    this.safeSpots = [];
+    this.bounds = 17.4;
+    this.arenaName = 'courtyard';
+    this.gate = { open: false, t: 0, doors: [], cols: [], arrow: null };
 
     this.floorTex = stoneFloorTex();
     this.floorTex.repeat.set(16, 16);
@@ -22,8 +29,83 @@ export class World {
     this.wallTex.repeat.set(4, 2);
     this.bannerMap = bannerTex();
     this.padMap = padGlowTex();
+
+    this._beginArena('courtyard', { spawn: new THREE.Vector3(0, 0, 8), yaw: 0, fallY: -20, bounds: 17.4 });
     this._build();
     this._rain = this._buildRain();
+    this._endArena();
+
+    this._beginArena('cave', { spawn: new THREE.Vector3(0, 2.15, 14.2), yaw: 0, fallY: -10, bounds: 20 });
+    this._buildCave();
+    this._endArena();
+
+    this.setArena('courtyard');
+  }
+
+  _beginArena(name, meta) {
+    const group = new THREE.Group();
+    group.name = name;
+    this.scene.add(group);
+    const a = {
+      name, group,
+      boxes: [], ramps: [], pads: [], pickups: [], banners: [],
+      spawn: meta.spawn.clone(), yaw: meta.yaw, fallY: meta.fallY, bounds: meta.bounds,
+      safeSpots: [],
+    };
+    this.arenas[name] = a;
+    this._bindArena(name);
+  }
+
+  _endArena() {
+    const a = this.arenas[this.arenaName];
+    a.boxes = this.boxes;
+    a.ramps = this.ramps;
+    a.pads = this.pads;
+    a.pickups = this.pickups;
+    a.banners = this._banners || [];
+    a.safeSpots = this.safeSpots.slice();
+  }
+
+  _bindArena(name) {
+    const a = this.arenas[name];
+    this.arenaName = name;
+    this.group = a.group;
+    this.boxes = a.boxes;
+    this.ramps = a.ramps;
+    this.pads = a.pads;
+    this.pickups = a.pickups;
+    this._banners = a.banners;
+    this.spawn = a.spawn;
+    this.spawnYaw = a.yaw;
+    this.fallY = a.fallY;
+    this.bounds = a.bounds;
+    this.safeSpots = a.safeSpots;
+  }
+
+  setArena(name) {
+    if (!this.arenas[name]) return;
+    for (const [k, a] of Object.entries(this.arenas)) a.group.visible = (k === name);
+    this._bindArena(name);
+    for (const p of this.pickups) {
+      p.alive = true;
+      p.mesh.visible = true;
+      p.respawn = 0;
+    }
+    if (this._rainLines) this._rainLines.visible = name === 'courtyard';
+    if (name === 'courtyard' && !this.gate.open && this.gate.arrow) this.gate.arrow.visible = false;
+  }
+
+  _safe(x, y, z) {
+    this.safeSpots.push(new THREE.Vector3(x, y, z));
+  }
+
+  nearestSafe(pos) {
+    let best = this.spawn, bd = 1e9;
+    for (const s of this.safeSpots) {
+      const d = Math.hypot(s.x - pos.x, s.z - pos.z);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best.clone();
   }
 
   _box(x, y, z, sx, sy, sz, mat, addCol = true) {
@@ -58,9 +140,15 @@ export class World {
     // Outer walls (with visual crenellations and two blocked archways)
     const T = 2.4, H = 11, top = H / 2;
     const wallLen = INNER * 2 + T * 2;
-    // North / South (along X)
+    // North wall (solid). South wall is split around the exit gate.
     this._box(0, top, INNER + T / 2, wallLen, H, T, wallMat);
-    this._box(0, top, -(INNER + T / 2), wallLen, H, T, wallMat);
+    const gateW = 6.2, gateH = 5.6, wz = -(INNER + T / 2);
+    const sideW = (wallLen - gateW) / 2;
+    this._box(-(gateW / 2 + sideW / 2), top, wz, sideW, H, T, wallMat);
+    this._box( (gateW / 2 + sideW / 2), top, wz, sideW, H, T, wallMat);
+    const lintelH = H - gateH, lintelY = gateH + lintelH / 2;
+    this._box(0, lintelY, wz, gateW, lintelH, T, wallMat);
+    this._buildGate(gateW, gateH, wz + T / 2 - 0.08);
     // East / West (along Z)
     this._box(INNER + T / 2, top, 0, T, H, INNER * 2, wallMat);
     this._box(-(INNER + T / 2), top, 0, T, H, INNER * 2, wallMat);
@@ -92,10 +180,16 @@ export class World {
     // Raised north walkway
     const wy = 4.15, wThick = 0.4, wWidth = 3.2;
     const walkZ = INNER - 2.2;
-    this._box(0, wy, walkZ, 22, wThick, wWidth, floorMat);
+    this._box(0, wy, walkZ, 22, wThick, wWidth, floorMat, false);
+    // collision inset on the inner lip so rocket jumps are less likely to bonk the underside
+    this.boxes.push({
+      min: new THREE.Vector3(-11, wy - wThick / 2, walkZ - wWidth / 2 + 0.3),
+      max: new THREE.Vector3(11, wy + wThick / 2, walkZ + wWidth / 2),
+    });
+    this._safe(0, wy + wThick / 2, walkZ);
     // railing (low, collide)
     this._box(0, wy + 1.0, walkZ + wWidth / 2 - 0.12, 22, 1.6, 0.2, trimMat);
-    // inner lip
+    // inner lip (visual only)
     this._box(0, wy + 0.45, walkZ - wWidth / 2 + 0.08, 22, 0.7, 0.14, trimMat, false);
 
     // West ramp up to walkway (slopes along X, rising toward +X)
@@ -127,10 +221,11 @@ export class World {
     this._banner(new THREE.Vector3(INNER - 0.15, 7.2, 4), -Math.PI / 2);
     this._banner(new THREE.Vector3(0, 7.4, -INNER + 0.15), Math.PI);
 
-    // Decorative blocked arch (visual recess, still solid wall behind)
+    // Gate frame (inner face of the south opening)
     const archMat = makeToonMaterial({ color: 0x151515 });
-    this._box(0, 3.2, -INNER + 0.2, 4.4, 6.4, 0.3, archMat, false);
-    this._box(0, 6.6, -INNER + 0.2, 4.6, 0.5, 0.5, trimMat, false);
+    this._box(-3.25, 2.8, -INNER + 0.15, 0.5, 5.6, 0.4, trimMat, false);
+    this._box( 3.25, 2.8, -INNER + 0.15, 0.5, 5.6, 0.4, trimMat, false);
+    this._box(0, 5.7, -INNER + 0.15, 7.0, 0.45, 0.5, trimMat, false);
 
     // A few crates / tomb-like blocks for cover-free geometry interest
     this._box(-3.2, 0.55, -8.5, 1.6, 1.1, 1.6, darkMat);
@@ -153,7 +248,10 @@ export class World {
     torch(-INNER + 1.15, 4.5, 8);
 
     // Pickups
+    this._safe(0, 0, 8);
     this._makePickup('health', new THREE.Vector3(0, wy + 0.55, walkZ));
+    this._makePickup('health', new THREE.Vector3(8.5, 0.35, 7.5));
+    this._makePickup('health', new THREE.Vector3(-7.5, 0.35, -3.5));
     this._makePickup('armor', new THREE.Vector3(bx, by + 0.55, bz));
     this._makePickup('rockets', new THREE.Vector3(4.5, 0.35, 3.5));
     this._makePickup('rockets', new THREE.Vector3(-6.5, 0.35, -9.0));
@@ -347,6 +445,18 @@ export class World {
       p.mesh.rotation.y += dt * 1.4;
     }
 
+    if (this.gate && this.gate.open && this.gate.doors) {
+      this.gate.t += dt;
+      const k = Math.min(1, this.gate.t / 0.9);
+      const e = 1 - Math.pow(1 - k, 3);
+      for (const d of this.gate.doors) {
+        d.mesh.position.x = d.closedX + (d.openX - d.closedX) * e;
+      }
+      if (this.gate.arrow) {
+        this.gate.arrow.position.y = 4.0 + Math.sin(time * 3) * 0.25;
+      }
+    }
+
     // fade decals
     for (let i = this.decals.length - 1; i >= 0; i--) {
       const d = this.decals[i];
@@ -453,6 +563,27 @@ export class World {
       }
     }
 
+    // Ledge forgiveness: hop onto a nearby thin platform lip instead of bonking the underside.
+    if (!onGround) {
+      for (const b of this.boxes) {
+        const thick = b.max.y - b.min.y;
+        if (thick > 1.25) continue;
+        const top = b.max.y;
+        const grace = 0.5;
+        if (x < b.min.x - grace || x > b.max.x + grace || z < b.min.z - grace || z > b.max.z + grace) continue;
+        if (y < top - 0.9 || y > top + 0.25) continue;
+        const inside = x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z;
+        if (inside && y < top) {
+          const edge = Math.min(x - b.min.x, b.max.x - x, z - b.min.z, b.max.z - z);
+          if (edge < 0.6 && (vy > -2 || y > top - 0.5)) {
+            y = top; vy = Math.max(vy, 0); onGround = true;
+          }
+        } else if (!inside && y > top - 0.6) {
+          y = top; vy = Math.max(vy, 0); onGround = true;
+        }
+      }
+    }
+
     pos.set(x, y, z);
     vel.set(vx, vy, vz);
     return onGround;
@@ -550,6 +681,210 @@ export class World {
       d.mesh.geometry.dispose();
     }
   }
+  _buildGate(gateW, gateH, innerZ) {
+    const doorMat = makeToonMaterial({ color: 0x2a2a30 });
+    const glow = makeToonMaterial({ color: 0x041018, emissive: 0x1ea0ff, emissiveIntensity: 0.9 });
+    const mkDoor = (side) => {
+      const g = new THREE.Group();
+      const w = gateW / 2 - 0.04;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(w, gateH - 0.1, 0.28), doorMat);
+      addHullOutline(panel, 0.03);
+      g.add(panel);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, gateH - 0.2, 0.32), glow);
+      bar.position.x = side * (w / 2 - 0.1);
+      g.add(bar);
+      const cell = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.08),
+        new THREE.MeshBasicMaterial({ color: 0x1ea0ff, toneMapped: false }));
+      cell.position.set(side * 0.4, 0.4, 0.16);
+      g.add(cell);
+      g.position.set(side * (w / 2), gateH / 2 - 0.02, innerZ);
+      this.group.add(g);
+      const col = {
+        min: new THREE.Vector3(g.position.x - w / 2, 0, innerZ - 0.25),
+        max: new THREE.Vector3(g.position.x + w / 2, gateH, innerZ + 0.25),
+      };
+      this.boxes.push(col);
+      this.gate.doors.push({ mesh: g, side, closedX: g.position.x, openX: side * (gateW / 2 + w / 2 + 0.15), col, w });
+      this.gate.cols.push(col);
+      return g;
+    };
+    mkDoor(-1);
+    mkDoor(1);
+    // floor threshold
+    this._box(0, 0.08, innerZ - 0.4, gateW, 0.16, 0.9, makeToonMaterial({ color: 0x3a3a40 }), false);
+    // world arrow (hidden until the gate opens)
+    const arrow = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x5ad8ff, toneMapped: false });
+    const stem = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 1.3), mat);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.9, 8), mat);
+    head.rotation.x = -Math.PI / 2; // point toward -Z, into the gate
+    head.position.z = -1.05;
+    stem.position.z = -0.15;
+    arrow.add(stem, head);
+    arrow.position.set(0, 4.0, innerZ + 2.4);
+    arrow.visible = false;
+    this.group.add(arrow);
+    this.gate.arrow = arrow;
+    this.gate.innerZ = innerZ;
+    this.gate.width = gateW;
+    this.gate.height = gateH;
+    this.gate.open = false;
+    this.gate.t = 0;
+  }
+
+  openGate() {
+    if (this.gate.open) return;
+    this.gate.open = true;
+    this.gate.t = 0;
+    if (this.gate.arrow) this.gate.arrow.visible = true;
+    // drop door collision immediately so the player can walk through while they slide
+    const drop = new Set(this.gate.cols);
+    this.boxes = this.boxes.filter((b) => !drop.has(b));
+    const a = this.arenas.courtyard;
+    if (a) a.boxes = this.boxes;
+  }
+
+  closeGate() {
+    this.gate.open = false;
+    this.gate.t = 0;
+    if (this.gate.arrow) this.gate.arrow.visible = false;
+    for (const d of this.gate.doors) {
+      d.mesh.position.x = d.closedX;
+      if (!this.arenas.courtyard.boxes.includes(d.col)) this.arenas.courtyard.boxes.push(d.col);
+    }
+    if (this.arenaName === 'courtyard') this.boxes = this.arenas.courtyard.boxes;
+  }
+
+  inGate(pos) {
+    if (!this.gate.open || this.arenaName !== 'courtyard') return false;
+    const z = this.gate.innerZ;
+    return Math.abs(pos.x) < this.gate.width / 2 - 0.2 &&
+      pos.y > -0.2 && pos.y < this.gate.height &&
+      pos.z < z + 0.9 && pos.z > z - 3.5;
+  }
+
+  _crystal(x, y, z, s = 1) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4ad0ff, toneMapped: false });
+    const dark = makeToonMaterial({ color: 0x0a1520, emissive: 0x1ea0ff, emissiveIntensity: 0.6 });
+    const g = new THREE.Group();
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.28 * s, 1.3 * s, 5), mat);
+    shard.position.y = 0.65 * s;
+    const shard2 = new THREE.Mesh(new THREE.ConeGeometry(0.18 * s, 0.8 * s, 5), dark);
+    shard2.rotation.z = 0.5;
+    shard2.position.set(0.15 * s, 0.4 * s, 0);
+    g.add(shard, shard2);
+    addHullOutline(shard, 0.03 * s);
+    g.position.set(x, y, z);
+    this.group.add(g);
+    return g;
+  }
+
+  _buildCave() {
+    const stone = makeToonMaterial({ color: 0xffffff, map: this.floorTex });
+    const wall = makeToonMaterial({ color: 0xffffff, map: this.wallTex });
+    const dark = makeToonMaterial({ color: 0x1a1a1e });
+    const trim = makeToonMaterial({ color: 0x101014 });
+
+    // Backdrop
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(70, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x05060a, side: THREE.BackSide })
+    );
+    this.group.add(sky);
+
+    // Dark drop plane far below (visual only)
+    const voidMat = makeToonMaterial({ color: 0x000000 });
+    const drop = new THREE.Mesh(new THREE.CircleGeometry(48, 24), voidMat);
+    drop.rotation.x = -Math.PI / 2;
+    drop.position.y = -9;
+    this.group.add(drop);
+
+    const plat = (x, y, z, sx, sz, sy = 0.4) => {
+      this._box(x, y, z, sx, sy, sz, stone);
+      this._safe(x, y + sy / 2, z);
+    };
+    const bridge = (x, y, z, sx, sz) => this._box(x, y, z, sx, 0.28, sz, stone);
+
+    // Entry (north) — spawn
+    plat(0, 1.95, 14.2, 10, 8);
+    // Arrival arch behind the player
+    this._box(-5.4, 4.2, 17.8, 1.0, 8, 1.2, wall);
+    this._box( 5.4, 4.2, 17.8, 1.0, 8, 1.2, wall);
+    this._box(0, 8.0, 17.8, 12, 1.2, 1.2, wall);
+    this._box(0, 4.2, 18.4, 12, 8, 0.6, dark);
+
+    // Bridge to mid island
+    bridge(0, 1.95, 8.6, 2.2, 5.2);
+    plat(0, 1.95, 3.2, 7.2, 7.2);
+
+    // West platform + bridge
+    bridge(-5.6, 2.4, 3.2, 5.2, 1.7);
+    plat(-11.2, 3.2, 3.2, 6.2, 6.2);
+
+    // East platform + bridge
+    bridge(5.6, 2.3, 1.2, 5.2, 1.7);
+    plat(11.2, 3.2, -0.6, 6.2, 6.2);
+
+    // South stepping + upper + far
+    bridge(0, 2.5, -2.2, 1.9, 4.0);
+    plat(-4.2, 3.6, -7.0, 4.2, 4.2);
+    bridge(-2.0, 4.5, -8.6, 3.2, 1.5);
+    plat(0, 5.5, -10.5, 8.0, 6.0);
+    bridge(0, 4.6, -14.2, 1.8, 3.2);
+    plat(0, 3.8, -17.4, 7.2, 5.2);
+
+    // Jump pads
+    this._makePad(new THREE.Vector3(0, 2.2, 3.2), new THREE.Vector3(0, 12.5, -9));
+    this._makePad(new THREE.Vector3(-11.2, 3.45, 3.2), new THREE.Vector3(6, 11, -8));
+    this._makePad(new THREE.Vector3(11.2, 3.45, -0.6), new THREE.Vector3(-4, 10, -10));
+
+    // Perimeter rock walls (open above the drop)
+    for (const [x, z, sx, sz] of [
+      [-18, 6, 4, 28], [18, 4, 4, 28],
+      [0, 22, 28, 3], [0, -22, 22, 3],
+    ]) {
+      this._box(x, 6, z, sx, 14, sz, wall, false);
+    }
+    // hanging ceiling slabs
+    this._box(0, 12, 4, 22, 1.2, 30, dark, false);
+    this._box(-8, 10.5, -8, 6, 0.8, 6, dark, false);
+
+    // Crystals
+    const crystals = [
+      [4.2, 2.15, 14, 1.1], [-4.0, 2.15, 16, 0.8],
+      [2.6, 2.15, 3.2, 1.3], [-2.8, 2.15, 1.6, 0.9],
+      [-11.2, 3.4, 5.6, 1.4], [11.2, 3.4, 1.6, 1.2],
+      [2.8, 5.7, -10.5, 1.6], [-3.2, 5.7, -9, 1.0],
+      [0, 4.0, -17.4, 1.5], [4, 2.15, 10, 0.7],
+      [-14, 4, 10, 1.8], [15, 5, -8, 2.0],
+    ];
+    for (const c of crystals) this._crystal(c[0], c[1], c[2], c[3]);
+    // hanging crystals
+    for (const [x, z] of [[-6, 6], [5, -2], [0, -6], [-10, -4], [8, 8]]) {
+      const hang = this._crystal(x, 9.2, z, 0.9);
+      hang.rotation.z = Math.PI;
+    }
+
+    // Pickups — medium health in easy reach, rockets, armor
+    this._makePickup('health', new THREE.Vector3(0, 2.35, 14.2));
+    this._makePickup('health', new THREE.Vector3(-11.2, 3.6, 3.2));
+    this._makePickup('health', new THREE.Vector3(0, 5.9, -10.5));
+    this._makePickup('rockets', new THREE.Vector3(0, 2.35, 3.2));
+    this._makePickup('rockets', new THREE.Vector3(11.2, 3.6, -0.6));
+    this._makePickup('armor', new THREE.Vector3(0, 4.2, -17.4));
+
+    // Blue rim lights along the drop
+    const torch = (x, y, z) => {
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0x3ec2ff, toneMapped: false }));
+      glow.position.set(x, y, z);
+      this.group.add(glow);
+    };
+    torch(-4.5, 3.2, 10); torch(4.5, 3.2, 10);
+    torch(-8, 4.4, -7); torch(8, 4.4, -2);
+    torch(0, 7.2, -10.5);
+  }
+
 }
 
 function closest(v, a, b) { return v < a ? a : v > b ? b : v; }

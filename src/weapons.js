@@ -11,24 +11,35 @@ function loadGLB(url) {
   });
 }
 
-function restyleMaterials(root) {
+function restyleMaterials(root, palette = 'gun') {
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = false;
     const list = Array.isArray(obj.material) ? obj.material : [obj.material];
-    const mapped = list.map((mat) => styleFrom(mat));
+    const mapped = list.map((mat) => styleFrom(mat, palette));
     obj.material = Array.isArray(obj.material) ? mapped : mapped[0];
-    addHullOutline(obj, 0.012);
+    addHullOutline(obj, palette === 'launcher' ? 0.02 : 0.012);
   });
 }
 
-function styleFrom(mat) {
+function styleFrom(mat, palette = 'gun') {
   const name = ((mat && mat.name) || '').toLowerCase();
   const c = new THREE.Color();
   if (mat && mat.color) c.copy(mat.color);
   else if (mat && mat.baseColorFactor) c.fromArray(mat.baseColorFactor);
   const isAccent = name.includes('red') || name.includes('main') ||
     (c.r > 0.3 && c.r > c.g * 1.4 && c.r > c.b * 1.4);
+  if (palette === 'launcher') {
+    if (isAccent) {
+      return makeToonMaterial({ color: 0x061018, emissive: 0x5ad4ff, emissiveIntensity: 2.4 });
+    }
+    if (name.includes('white')) return makeToonMaterial({ color: 0xf2f2f0 });
+    if (name.includes('black')) return makeToonMaterial({ color: 0x5c5c66 });
+    if (name.includes('dark')) return makeToonMaterial({ color: 0x8a8a94 });
+    // lift all remaining metal to light steel / white so the gun reads in a dark courtyard
+    const luma = c.r * 0.3 + c.g * 0.5 + c.b * 0.2;
+    return makeToonMaterial({ color: luma > 0.25 ? 0xf0f0f2 : 0xc8c8d0 });
+  }
   if (isAccent) {
     return makeToonMaterial({ color: 0x061018, emissive: 0x1ea0ff, emissiveIntensity: 1.25 });
   }
@@ -41,15 +52,14 @@ function styleFrom(mat) {
   if (name.includes('dark')) {
     return makeToonMaterial({ color: 0x2a2a2a });
   }
-  // grey / default metal
   const luma = c.r * 0.3 + c.g * 0.5 + c.b * 0.2;
   const g = luma > 0.12 ? 0xb0b0b8 : 0x5c5c64;
   return makeToonMaterial({ color: g });
 }
 
 // Models were exported with the barrel along -X. Rotate so barrel points down camera -Z.
-function wrapLoaded(scene, scale) {
-  restyleMaterials(scene);
+function wrapLoaded(scene, scale, palette) {
+  restyleMaterials(scene, palette);
   const g = new THREE.Group();
   const inner = new THREE.Group();
   inner.add(scene);
@@ -59,13 +69,14 @@ function wrapLoaded(scene, scale) {
   return g;
 }
 
+function glowMat(color = 0x4ad0ff) {
+  return new THREE.MeshBasicMaterial({ color, toneMapped: false });
+}
+
 function addBatteryCell(group, pos, size) {
-  const cell = new THREE.Mesh(
-    new THREE.BoxGeometry(size[0], size[1], size[2]),
-    makeToonMaterial({ color: 0x061018, emissive: 0x3ec2ff, emissiveIntensity: 2.0 })
-  );
+  const cell = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), glowMat(0x5ad8ff));
   cell.position.set(pos[0], pos[1], pos[2]);
-  addHullOutline(cell, 0.01);
+  addHullOutline(cell, 0.012);
   group.add(cell);
   return cell;
 }
@@ -74,15 +85,24 @@ export async function loadWeaponModels() {
   const out = { launcher: null, rifle: null };
   try {
     const gltf = await loadGLB('assets/models/launcher.glb');
-    out.launcher = wrapLoaded(gltf.scene, 1);
-    // original space: X along the barrel, Y up, Z side — sits on the receiver
-    addBatteryCell(out.launcher.children[0].children[0], [0.05, 0.18, 0.16], [0.16, 0.12, 0.1]);
+    out.launcher = wrapLoaded(gltf.scene, 1, 'launcher');
+    const inner = out.launcher.children[0].children[0];
+    // original space: X along the barrel, Y up, Z side — sit the cell on the receiver
+    addBatteryCell(inner, [0.02, 0.22, 0.18], [0.22, 0.16, 0.14]);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 18), glowMat(0x7ae0ff));
+    rim.rotation.y = Math.PI / 2;
+    rim.position.set(-0.42, 0.02, 0);
+    inner.add(rim);
+    const rim2 = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.014, 8, 16), glowMat(0x5ad8ff));
+    rim2.rotation.y = Math.PI / 2;
+    rim2.position.set(0.12, 0.08, 0.0);
+    inner.add(rim2);
   } catch (e) {
     console.warn('launcher model failed, using procedural', e);
   }
   try {
     const gltf = await loadGLB('assets/models/scifi_rifle.glb');
-    out.rifle = wrapLoaded(gltf.scene, 0.85);
+    out.rifle = wrapLoaded(gltf.scene, 0.85, 'gun');
     addBatteryCell(out.rifle.children[0].children[0], [0.0, 0.12, 0.08], [0.14, 0.08, 0.08]);
   } catch (e) {
     console.warn('rifle model failed, using procedural', e);
@@ -170,15 +190,15 @@ function makeBladeGeo(len, width, thick) {
 
 export function makeProceduralLauncher() {
   const g = new THREE.Group();
-  const dark = makeToonMaterial({ color: 0x1c1c1c });
-  const mid = makeToonMaterial({ color: 0x3a3a42 });
-  const lite = makeToonMaterial({ color: 0x8a8a94 });
-  const cell = makeToonMaterial({ color: 0x061018, emissive: 0x1ea0ff, emissiveIntensity: 1.3 });
+  const dark = makeToonMaterial({ color: 0x6a6a74 });
+  const mid = makeToonMaterial({ color: 0xc8c8d0 });
+  const lite = makeToonMaterial({ color: 0xf2f2f0 });
+  const cell = glowMat(0x5ad8ff);
 
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.62, 14), mid);
   barrel.rotation.x = Math.PI / 2;
   barrel.position.z = -0.12;
-  addHullOutline(barrel, 0.012);
+  addHullOutline(barrel, 0.02);
   const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.1, 14), dark);
   muzzle.rotation.x = Math.PI / 2;
   muzzle.position.z = -0.46;
@@ -190,7 +210,7 @@ export function makeProceduralLauncher() {
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.32, 12), dark);
   body.rotation.x = Math.PI / 2;
   body.position.z = 0.22;
-  addHullOutline(body, 0.012);
+  addHullOutline(body, 0.02);
   const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.36, 10), lite);
   tube.position.set(0.09, 0.02, 0.05);
   tube.rotation.x = Math.PI / 2;

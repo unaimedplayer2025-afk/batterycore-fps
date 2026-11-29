@@ -51,11 +51,24 @@
   #cross b{position:absolute;left:9px;top:9px;width:4px;height:4px;margin:-1px 0 0 -1px;background:#1ea0ff;border-radius:1px}
   #cross.hit::before,#cross.hit::after{background:#e10600}
 
-  #warn{position:absolute;left:0;right:0;top:18%;text-align:center;font-size:clamp(22px,5vw,48px);
+  #warn{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:clamp(22px,5vw,48px);
     letter-spacing:.28em;color:#e10600;opacity:0;transition:opacity .15s;
     text-shadow:0 0 0 3px #000,0 2px 0 #000;pointer-events:none}
   #warn.on{opacity:1;animation:pulse 0.6s infinite}
   @keyframes pulse{50%{opacity:.35}}
+
+  #obj{position:absolute;left:0;right:0;top:28px;text-align:center;
+    font-size:clamp(16px,2.6vw,28px);letter-spacing:.18em;color:#f2f2f0;
+    text-shadow:3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+    pointer-events:none}
+  #obj.gate{color:#1ea0ff}
+  #mark{position:absolute;width:0;height:0;pointer-events:none;opacity:0;z-index:4;
+    border-left:12px solid transparent;border-right:12px solid transparent;border-top:22px solid #1ea0ff;
+    filter:drop-shadow(0 0 4px #1ea0ff);transform:translate(-50%,-50%)}
+  #mark.on{opacity:1}
+  #mark::after{content:"";position:absolute;left:-6px;top:-36px;width:12px;height:18px;background:#1ea0ff}
+  #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8;transition:opacity .35s}
+  #fade.on{opacity:1}
 
   #dmg{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2;
     background:radial-gradient(ellipse at center,transparent 45%,rgba(225,6,0,.55) 100%)}
@@ -105,12 +118,15 @@
     <div class="bar" id="swBar"><i></i></div>
     <div id="amLbl">AMMO</div>
     <div class="bar" id="amBar"><i></i><span id="amVal">80</span></div>
-    <div id="wvLbl">WAVE 1</div>
+    <div id="wvLbl">WAVE 1/3</div>
   </div>
+  <div id="obj">WAVE 1/3  –  KILL 4 BOTS</div>
+  <div id="mark"></div>
   <div id="cross"><b></b></div>
   <div id="charge"><i></i></div>
   <div id="warn">THE SWARM GROWS</div>
 </div>
+<div id="fade"></div>
 <div class="screen" id="title">
   <h1>BATTERYCORE<em>FPS</em></h1>
   <div class="tag">STOP THE SWARM</div>
@@ -122,7 +138,7 @@
     <div><b>1 / 2 / 3</b> ROCKET / SWORD / GUN</div>
     <div><b>HOLD FIRE</b> SWORD LUNGE</div>
     <div><b>JUMP + FIRE DOWN</b> ROCKET JUMP</div>
-    <div><b>M</b> MUTE &nbsp;&nbsp; <b>ESC</b> PAUSE</div>
+    <div><b>M</b> MUTE SOUND &nbsp;&nbsp; <b>ESC</b> PAUSE</div>
   </div>
 </div>
 <div class="screen off" id="pause">
@@ -134,7 +150,15 @@
   <div class="sub" id="deadSub">THE SWARM TAKES THE COURTYARD</div>
   <div class="press">CLICK TO RESTART</div>
 </div>
-<div id="mute">M MUSIC ON</div>
+<div class="screen off" id="cont">
+  <div class="panel" style="padding:36px 48px;max-width:720px">
+    <div class="endTitle win">TO BE CONTINUED</div>
+    <div class="sub" style="color:#1ea0ff;margin-top:18px;font-size:clamp(18px,3vw,32px)">THE HARBOR</div>
+    <div class="sub" style="margin-top:22px;color:#aaa;letter-spacing:.16em;font-size:14px">THE DRAGON WAITS BEYOND THE STORM</div>
+  </div>
+  <div class="press">CLICK TO RETURN</div>
+</div>
+<div id="mute">M SOUND ON</div>
 <div id="fps"></div>
 <script type="module" src="./src/main.js"></script>
 </body>

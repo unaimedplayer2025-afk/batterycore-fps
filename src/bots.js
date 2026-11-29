@@ -53,8 +53,25 @@ function makeBotMesh(scale = 1) {
 }
 
 export class Bot {
-  constructor(pos, scale, scene) {
+  constructor(pos, scale, scene, opts = {}) {
+    this.armored = !!opts.armored;
+    this.easy = !!opts.easy;
+    if (this.armored) scale = Math.max(scale, 1.55);
     this.mesh = makeBotMesh(scale);
+    if (this.armored) {
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55 * scale, 0.28 * scale, 0.5 * scale),
+        makeToonMaterial({ color: 0xc8c8d0 })
+      );
+      plate.position.set(0, 0.12 * scale, -0.05 * scale);
+      addHullOutline(plate, 0.05 * scale);
+      this.mesh.add(plate);
+      this.mesh.traverse((o) => {
+        if (o.isMesh && o.material && o.material.uniforms && o !== plate) {
+          // leave the eye red; body stays grey
+        }
+      });
+    }
     this.mesh.position.copy(pos);
     this.mesh.position.y = 0.35 * scale;
     scene.add(this.mesh);
@@ -62,18 +79,21 @@ export class Bot {
     this.scale = scale;
     this.pos = this.mesh.position;
     this.vel = new THREE.Vector3();
-    this.hp = scale > 1.15 ? 48 : 32;
+    this.hp = this.armored ? 90 : (this.easy ? 20 : (scale > 1.15 ? 48 : 32));
     this.maxHp = this.hp;
     this.alive = true;
     this.aliveTime = 0;
-    this.state = 'chase'; // chase, circle, telegraph, leap, recover
-    this.stateT = 0.5 + Math.random();
+    this.state = 'chase';
+    this.stateT = 0.6 + Math.random();
     this.angle = Math.random() * Math.PI * 2;
-    this.speed = (3.6 + Math.random() * 1.2) * (scale > 1.15 ? 0.85 : 1);
+    const base = this.easy ? 2.6 : 3.6;
+    this.speed = (base + Math.random() * 1.0) * (this.armored ? 0.7 : (scale > 1.15 ? 0.85 : 1));
     this.radius = 0.38 * scale;
     this.leapDir = new THREE.Vector3();
     this.flash = 0;
     this.id = Math.random().toString(36).slice(2, 8);
+    this.stuckT = 0;
+    this._last = pos.clone();
   }
 
   get position() { return this.pos; }
@@ -116,16 +136,26 @@ export class Bot {
     this.vel.z *= Math.exp(-4 * dt);
 
     const gh = world.groundAt(this.pos.x, this.pos.z, this.pos.y, 0.6);
-    const stand = (gh > -Infinity ? gh : 0) + 0.32 * this.scale;
-    const airborne = this.pos.y > stand + 0.08;
-    if (!airborne && this.vel.y <= 0) {
+    const hasGround = gh > -Infinity;
+    const stand = (hasGround ? gh : this.pos.y) + (hasGround ? 0.32 * this.scale : 0);
+    const airborne = !hasGround || this.pos.y > stand + 0.08;
+    if (hasGround && !airborne && this.vel.y <= 0) {
       this.pos.y = stand;
       this.vel.y = 0;
     }
-    // keep in yard
-    const lim = 17.4;
+    const lim = world.bounds ?? 17.4;
     this.pos.x = Math.max(-lim, Math.min(lim, this.pos.x));
     this.pos.z = Math.max(-lim, Math.min(lim, this.pos.z));
+    if (this.pos.y < (world.fallY ?? -20) + 2) {
+      const safe = world.nearestSafe?.(this.pos) || player.pos;
+      this.pos.set(safe.x + (Math.random() - 0.5) * 1.5, (safe.y || 0) + 0.4, safe.z + (Math.random() - 0.5) * 1.5);
+      this.vel.set(0, 0, 0);
+      this.stuckT = 0;
+    }
+    const moved = Math.hypot(this.pos.x - this._last.x, this.pos.z - this._last.z);
+    if (moved < 0.15 * dt * 10) this.stuckT += dt;
+    else this.stuckT = Math.max(0, this.stuckT - dt * 0.5);
+    this._last.copy(this.pos);
 
     if (this.state === 'leap') {
       // in flight; check hit
@@ -183,7 +213,7 @@ export class Bot {
       const cap = this.speed;
       if (spd > cap) { this.vel.x *= cap / spd; this.vel.z *= cap / spd; }
       this.mesh.rotation.y = Math.atan2(to.x, to.z);
-      if (dist < 3.4 && this.stateT <= 0) {
+      if (dist < 3.4 && this.stateT <= 0 && !(this.easy && this.aliveTime < 7)) {
         this.state = 'telegraph';
         this.stateT = 0.32 + Math.random() * 0.15;
       } else if (this.stateT <= 0) {
@@ -221,6 +251,19 @@ export class Bot {
   }
 }
 
+const WAVE_TABLE = {
+  courtyard: [
+    { n: 4, big: 0, armored: 0, easy: true },
+    { n: 6, big: 0, armored: 0 },
+    { n: 8, big: 1, armored: 0 },
+  ],
+  cave: [
+    { n: 5, big: 0, armored: 0 },
+    { n: 6, big: 0, armored: 1 },
+    { n: 7, big: 1, armored: 2 },
+  ],
+};
+
 export class Swarm {
   constructor(scene, world, fx) {
     this.scene = scene;
@@ -228,41 +271,78 @@ export class Swarm {
     this.fx = fx;
     this.bots = [];
     this.wave = 0;
+    this.wavesMax = 3;
+    this.arena = 'courtyard';
     this.meter = 0;
     this.between = 1.2;
     this.warned = false;
     this.kills = 0;
     this.spawned = 0;
+    this.remain = 0;
+    this.quota = 0;
+    this.cleared = false;
+    this.fast = false;
+    this.onClear = null;
   }
 
-  reset() {
+  reset(arena = 'courtyard') {
     for (const b of this.bots) b.dispose();
     this.bots.length = 0;
+    this.arena = arena;
     this.wave = 0;
+    this.wavesMax = (WAVE_TABLE[arena] || WAVE_TABLE.courtyard).length;
     this.meter = 0;
     this.between = 0.8;
     this.warned = false;
     this.kills = 0;
     this.spawned = 0;
+    this.remain = 0;
+    this.quota = 0;
+    this.cleared = false;
   }
 
   spawnWave() {
+    const table = WAVE_TABLE[this.arena] || WAVE_TABLE.courtyard;
+    if (this.wave >= table.length) {
+      this.cleared = true;
+      this.between = 999;
+      return false;
+    }
     this.wave++;
-    const n = Math.min(12, 3 + this.wave * 2);
+    const def = table[this.wave - 1];
+    let n = this.fast ? 1 : def.n;
+    let armoredN = this.fast ? (def.armored ? 1 : 0) : def.armored;
+    let bigN = this.fast ? 0 : def.big;
     const spots = this._spawnSpots();
+    this.quota = n;
+    this.remain = n;
     for (let i = 0; i < n; i++) {
       const s = spots[i % spots.length].clone();
-      s.x += (Math.random() - 0.5) * 2;
-      s.z += (Math.random() - 0.5) * 2;
-      const big = this.wave >= 3 && i === 0;
-      const bot = new Bot(s, big ? 1.35 : 1, this.scene);
+      s.x += (Math.random() - 0.5) * 1.6;
+      s.z += (Math.random() - 0.5) * 1.6;
+      const armored = i < armoredN;
+      const big = !armored && i < armoredN + bigN;
+      const bot = new Bot(s, big ? 1.35 : 1, this.scene, { armored, easy: !!def.easy });
+      // drop onto the platform they spawned on
+      const gh = this.world.groundAt(s.x, s.z, 12, 8);
+      if (gh > -Infinity) bot.pos.y = gh + 0.35 * bot.scale;
       this.bots.push(bot);
       this.spawned++;
     }
     this.between = -1;
+    this.cleared = false;
+    return true;
   }
 
+  remaining() { return this.bots.filter((b) => b.alive).length; }
+
   _spawnSpots() {
+    if (this.arena === 'cave') {
+      const spots = this.world.safeSpots && this.world.safeSpots.length
+        ? this.world.safeSpots.map((s) => s.clone())
+        : [new THREE.Vector3(0, 2.2, 3)];
+      return spots;
+    }
     const e = 16.2;
     return [
       new THREE.Vector3(e, 0, 0),
@@ -274,6 +354,30 @@ export class Swarm {
       new THREE.Vector3(e, 0, -e * 0.6),
       new THREE.Vector3(-e, 0, e * 0.6),
     ];
+  }
+
+  // Soft-lock: teleport a straggler near the player, or finish it off if it stays stuck.
+  _unstuck(b, player) {
+    const dist = Math.hypot(b.pos.x - player.pos.x, b.pos.z - player.pos.z);
+    const far = dist > 18 || b.pos.y < (this.world.fallY ?? -20) + 3;
+    if ((b.aliveTime > 22 && (far || b.stuckT > 6)) || (b.stuckT > 10 && b.aliveTime > 12)) {
+      const ang = Math.random() * Math.PI * 2;
+      const r = 4 + Math.random() * 2;
+      const tx = player.pos.x + Math.cos(ang) * r;
+      const tz = player.pos.z + Math.sin(ang) * r;
+      const gh = this.world.groundAt(tx, tz, player.pos.y + 2, 2.5);
+      b.pos.set(tx, (gh > -Infinity ? gh : player.pos.y) + 0.4, tz);
+      b.vel.set(0, 0, 0);
+      b.stuckT = 0;
+      b.aliveTime = 8;
+    }
+    if (b.aliveTime > 42 && this.remaining() <= 2) {
+      b.alive = false;
+    }
+  }
+
+  clearAlive() {
+    for (const b of this.bots) b.alive = false;
   }
 
   update(dt, player) {
@@ -288,11 +392,12 @@ export class Swarm {
         continue;
       }
       b.update(dt, player, this.world, this.fx);
-      // bots that live too long feed the swarm
+      this._unstuck(b, player);
       if (b.aliveTime > 6) this.meter += 3.2 * dt;
-      live.push(b);
+      if (b.alive) live.push(b);
     }
     this.bots = live;
+    this.remain = live.length;
     this.meter = Math.max(0, Math.min(100, this.meter));
 
     if (this.meter >= 70) {
@@ -303,10 +408,18 @@ export class Swarm {
       if (this.meter < 55) this.warned = false;
     }
 
-    if (this.bots.length === 0) {
-      if (this.between < 0) this.between = 1.6;
+    if (this.bots.length === 0 && !this.cleared) {
+      if (this.between < 0) this.between = 1.5;
       this.between -= dt;
-      if (this.between <= 0) this.spawnWave();
+      if (this.between <= 0) {
+        const table = WAVE_TABLE[this.arena] || WAVE_TABLE.courtyard;
+        if (this.wave >= table.length) {
+          this.cleared = true;
+          if (this.onClear) this.onClear(this.arena, this.wave);
+        } else {
+          this.spawnWave();
+        }
+      }
     }
   }
 

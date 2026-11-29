@@ -2,7 +2,7 @@
 
 A browser first-person shooter with a Quake 3 feel and a Sin City comic look. You are the Battery Knight. Wipe out the spider-bot swarm before it can form the dragon.
 
-**Phase 1** is a single rainy courtyard arena, shipped so the look and movement can be judged before more levels are built.
+The courtyard has three waves, then a gate opens into a crystal cave (three more waves, including armored bots). After the cave, a "To be continued — The Harbor" panel; the harbor and dragon are still later.
 
 **Play:** [https://unaimedplayer2025-afk.github.io/batterycore-fps/](https://unaimedplayer2025-afk.github.io/batterycore-fps/)
 
@@ -19,7 +19,7 @@ A browser first-person shooter with a Quake 3 feel and a Sin City comic look. Yo
 | 3 | Battery gun |
 | Jump + fire down | Rocket jump |
 | Esc | Pause |
-| M | Mute music |
+| M | Mute sound effects |
 | Click | Start / resume / restart |
 
 ## Local

@@ -49,7 +49,7 @@ After the harbor, the swarm merges in a comic-style transition. Fire sweeps to r
 
 ## Audio
 
-John's battle track is the music (starts on first interaction, M mutes). Punchy synthesized weapon and impact sounds. Never the Wadget soundtrack.
+No music in this build. Punchy synthesized weapon and impact sounds, muted with M. Never the Wadget soundtrack.
 
 ## What this will not be
 
@@ -60,6 +60,6 @@ John's battle track is the music (starts on first interaction, M mutes). Punchy 
 
 ## Build order
 
-1. Playable courtyard with the comic look, movement, rocket launcher, sword, battery gun, bots, swarm meter, HUD, and music. **You are here.**
-2. Other arenas and the remaining weapons.
+1. Playable courtyard (3 waves) that opens a gate into the crystal cave (3 waves, then a "To be continued — The Harbor" panel). **You are here.**
+2. Harbor arena (and remaining weapons).
 3. Dragon boss and the swarm-to-dragon transition.

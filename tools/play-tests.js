@@ -55,11 +55,11 @@ async function withPage(fn) {
     else fail('start', JSON.stringify({ mode: s.mode, p: s.p }));
     await snap(page, '02-courtyard');
 
-    // music starts on first interaction
+    // no music; M mutes SFX
     await sleep(200);
-    s = await st(page);
-    if (s.music) pass('music');
-    else fail('music', 'music not playing (muted or blocked)');
+    const muteLbl = await page.evaluate(() => document.getElementById('mute')?.textContent || '');
+    if (muteLbl.includes('SOUND')) pass('sound-label', muteLbl);
+    else fail('sound-label', muteLbl);
 
     // movement
     const x0 = s.p.x, z0 = s.p.z;
@@ -229,6 +229,7 @@ async function withPage(fn) {
 
     // fire at the floor for a comic explosion + self knock
     await page.evaluate(() => {
+      __dbg.god(false);
       __dbg.setPos(0, 0, 2);
       const s = __dbg.snapshot();
       __dbg.look((s.p.yaw - 0) / 0.0022, (s.p.pitch - (-1.15)) / 0.0022);
@@ -368,6 +369,112 @@ async function withPage(fn) {
 
     if (errs.length) fail('console', errs.join(' | '));
     else pass('console', 'no errors');
+  });
+
+
+  // Campaign: real courtyard waves, then the gate, cave, and continued panel.
+  await withPage(async (page, errs) => {
+    await page.click('#title');
+    await sleep(400);
+    await page.evaluate(() => { __dbg.god(); __dbg.rockets(25); __dbg.setWeapon(1); });
+    let s = await st(page);
+    if (s.wave === 1 && s.wavesMax === 3 && s.remain === 4 && (s.objective || '').includes('WAVE 1/3')) {
+      pass('objective', s.objective);
+    } else fail('objective', JSON.stringify({ wave: s.wave, remain: s.remain, obj: s.objective }));
+    await snap(page, '20-objective');
+
+    const fightUntil = async (pred, ms, label) => {
+      const tEnd = Date.now() + ms;
+      let lastKills = -1, stall = 0;
+      while (Date.now() < tEnd) {
+        s = await st(page);
+        if (pred(s)) return s;
+        if (s.kills !== lastKills) { lastKills = s.kills; stall = 0; }
+        else stall += 1;
+        await page.evaluate(() => { __dbg.god(); if (__dbg.snapshot().p.rockets < 6) __dbg.rockets(25); });
+        if (s.bots && s.bots.length) {
+          const p = s.p;
+          let best = s.bots[0], bd = 1e9;
+          for (const b of s.bots) {
+            const d = Math.hypot(b.x - p.x, b.z - p.z);
+            if (d < bd) { bd = d; best = b; }
+          }
+          if (stall > 8) {
+            const ang = Math.atan2(p.x - best.x, p.z - best.z);
+            await page.evaluate(({ x, z }) => { __dbg.setPos(x, 0, z); __dbg.god(); }, {
+              x: best.x + Math.sin(ang) * 7,
+              z: best.z + Math.cos(ang) * 7,
+            });
+            stall = 4;
+          }
+          const yawWant = Math.atan2(-(best.x - p.x), -(best.z - p.z));
+          const pitchWant = Math.max(-0.45, Math.min(0.15, -((best.y - (p.y + 0.8)) / Math.max(2, bd)) * 0.8));
+          await page.evaluate(({ y, p }) => {
+            const s = __dbg.snapshot();
+            __dbg.look((s.p.yaw - y) / 0.0022, (s.p.pitch - p) / 0.0022);
+          }, { y: yawWant, p: pitchWant });
+          // Rockets are for mid-range: shoot whenever a bot is in view, walk during cooldown if far.
+          if (bd > 16) {
+            await page.keyboard.down('KeyW');
+            await sleep(250);
+            await page.keyboard.up('KeyW');
+          } else {
+            await page.keyboard.up('KeyW');
+            await page.mouse.down();
+            await sleep(40);
+            await page.mouse.up();
+            if (bd > 9) await page.keyboard.down('KeyW');
+            await sleep(780);
+            await page.keyboard.up('KeyW');
+          }
+        } else {
+          await sleep(150);
+        }
+      }
+      return await st(page);
+    };
+
+    s = await fightUntil((s) => s.phase === 'gate' || s.gateOpen, 150000, 'courtyard');
+    if (s.phase === 'gate' || s.gateOpen) pass('courtyard-clear', 'wave=' + s.wave + ' obj=' + s.objective);
+    else fail('courtyard-clear', JSON.stringify({ phase: s.phase, wave: s.wave, remain: s.remain, obj: s.objective, kills: s.kills }));
+
+    await page.evaluate(() => {
+      __dbg.setPos(0, 0, -11);
+      const s = __dbg.snapshot();
+      __dbg.look((s.p.yaw - 0) / 0.0022, (s.p.pitch - (-0.12)) / 0.0022);
+    });
+    await sleep(600);
+    await snap(page, '21-gate');
+    const obj = await page.evaluate(() => document.getElementById('obj')?.textContent || '');
+    if (obj.includes('GATE OPEN')) pass('gate-open', obj);
+    else fail('gate-open', obj);
+
+    await page.evaluate(() => __dbg.setPos(0, 0, -18.5));
+    await sleep(900);
+    s = await st(page);
+    if (s.arena === 'cave' && (s.objective || '').includes('CAVE WAVE')) pass('enter-cave', s.objective);
+    else fail('enter-cave', JSON.stringify({ arena: s.arena, phase: s.phase, obj: s.objective }));
+    await page.evaluate(() => {
+      const s = __dbg.snapshot();
+      __dbg.look((s.p.yaw - 0) / 0.0022, (s.p.pitch - (-0.2)) / 0.0022);
+    });
+    await sleep(250);
+    await snap(page, '22-cave');
+
+    // cave waves: speed through with clearWave after we have arrived for real
+    for (let i = 0; i < 6; i++) {
+      s = await st(page);
+      if (s.mode === 'continued' || s.phase === 'done') break;
+      await page.evaluate(() => __dbg.clearWave());
+      await sleep(1800);
+    }
+    s = await st(page);
+    if (s.mode === 'continued') pass('continued', 'harbor panel');
+    else fail('continued', JSON.stringify({ mode: s.mode, phase: s.phase, wave: s.wave, remain: s.remain }));
+    await snap(page, '25-continued');
+
+    if (errs.length) fail('campaign-console', errs.join(' | '));
+    else pass('campaign-console', 'no errors');
   });
 
   log('--------');

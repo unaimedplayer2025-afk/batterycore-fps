@@ -26,7 +26,8 @@ export class Player {
     this.world = world;
     this.fx = fx;
 
-    this.pos = new THREE.Vector3(0, 0, 10);
+    this.pos = new THREE.Vector3(0, 0, 8);
+    this.lastSafe = new THREE.Vector3(0, 0, 8);
     this.vel = new THREE.Vector3();
     this.yaw = 0; // face -Z into the yard
     this.pitch = 0;
@@ -80,11 +81,13 @@ export class Player {
     this.bolts.length = 0;
     for (const r of this.rocketsInFlight) this.world.scene.remove(r.mesh);
     this.rocketsInFlight.length = 0;
-    this.pos.set(0, 0, 10);
+    const sp = this.world.spawn || new THREE.Vector3(0, 0, 8);
+    this.pos.copy(sp);
     this.vel.set(0, 0, 0);
-    this.yaw = 0;
+    this.yaw = this.world.spawnYaw || 0;
     this.pitch = 0;
     this.onGround = true;
+    this.lastSafe = sp.clone();
     this.hp = 100;
     this.armor = 0;
     this.rockets = 10;
@@ -105,7 +108,7 @@ export class Player {
   _buildViewmodels() {
     this.vm = { rocket: new THREE.Group(), sword: new THREE.Group(), gun: new THREE.Group() };
     this._flash = {};
-    this._mountVM('rocket', makeProceduralLauncher(), new THREE.Vector3(0.30, -0.15, -0.58), new THREE.Euler(0.08, 0.16, 0.04), 0.46);
+    this._mountVM('rocket', makeProceduralLauncher(), new THREE.Vector3(0.42, -0.22, -0.55), new THREE.Euler(0.12, 0.18, 0.06), 0.58);
     this._addFlash('rocket', new THREE.Vector3(0, 0.04, -0.52), 0.11);
     this._mountVM('sword', makeLightningSword(), new THREE.Vector3(0.30, -0.24, -0.52), new THREE.Euler(0.35, 0.08, -0.18), 0.72);
     this._mountVM('gun', makeProceduralRifle(), new THREE.Vector3(0.32, -0.12, -0.62), new THREE.Euler(0.08, 0.12, 0.02), 0.62);
@@ -141,18 +144,17 @@ export class Player {
 
   attachModels(models) {
     if (models.launcher) {
-      this._mountVM('rocket', models.launcher, new THREE.Vector3(0.34, -0.12, -0.62), new THREE.Euler(0.10, 0.16, 0.05), 0.42);
-      this._addFlash('rocket', new THREE.Vector3(0, 0.05, -0.42), 0.1);
-      // glowing cell in viewmodel space (parent is already scaled, so use larger local units)
-      const sc = this.vm.rocket.scale.x || 0.42;
-      const glowMat = makeToonMaterial({ color: 0x061018, emissive: 0x4ad0ff, emissiveIntensity: 2.4 });
-      const cell = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.14), glowMat);
+      this._mountVM('rocket', models.launcher, new THREE.Vector3(0.44, -0.24, -0.52), new THREE.Euler(0.14, 0.22, 0.06), 0.56);
+      this._addFlash('rocket', new THREE.Vector3(0, 0.04, -0.48), 0.13);
+      const sc = this.vm.rocket.scale.x || 0.56;
+      const glow = new THREE.MeshBasicMaterial({ color: 0x6ae0ff, toneMapped: false });
+      const cell = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.18), glow);
       cell.scale.setScalar(1 / sc);
-      cell.position.set(0.06 / sc, 0.11 / sc, -0.08 / sc);
+      cell.position.set(0.08 / sc, 0.10 / sc, 0.02 / sc);
       this.vm.rocket.add(cell);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 14), glowMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.016, 8, 18), glow);
       ring.scale.setScalar(1 / sc);
-      ring.position.set(0, 0.03 / sc, -0.28 / sc);
+      ring.position.set(0.01 / sc, 0.04 / sc, -0.34 / sc);
       this.vm.rocket.add(ring);
       this._rest.rocket = { pos: this.vm.rocket.position.clone(), rot: this.vm.rocket.rotation.clone() };
     }
@@ -281,7 +283,7 @@ export class Player {
 
     const pk = this.world.tryPickup(this.pos, Q.radius);
     if (pk === 'health') {
-      this.hp = Math.min(100, this.hp + 35);
+      this.hp = Math.min(100, this.hp + 40);
       sfx.pickup();
     } else if (pk === 'armor') {
       this.armor = Math.min(100, this.armor + 50);
@@ -357,6 +359,12 @@ export class Player {
     if (this.vel.y < -32) this.vel.y = -32;
 
     this.onGround = this.world.resolve(this.pos, this.vel, dt, Q.radius, Q.height);
+    if (this.onGround) {
+      this.lastSafe.set(this.pos.x, this.pos.y, this.pos.z);
+    }
+    if (this.pos.y < (this.world.fallY ?? -20) + 1.5) {
+      this._voidRespawn();
+    }
 
     // keep inside the yard softly
     const lim = 17.6;
@@ -428,9 +436,10 @@ export class Player {
       if (hitB && (!hitW || hitB.dist <= hitW.dist)) hit = { point: hitB.point, normal: r.dir.clone().multiplyScalar(-1), bot: hitB.bot };
       else if (hitW) hit = hitW;
       r.smoke += dt;
-      if (r.smoke > 0.02) {
+      if (r.smoke > 0.012) {
         r.smoke = 0;
-        this.fx?.smoke(r.mesh.position.clone().addScaledVector(r.dir, -0.2));
+        this.fx?.smoke(r.mesh.position.clone().addScaledVector(r.dir, -0.25));
+        this.fx?.smoke(r.mesh.position.clone().addScaledVector(r.dir, -0.05));
         this.fx?.sparkTrail(r.mesh.position.clone());
       }
       if (hit || r.life <= 0) {
@@ -451,7 +460,7 @@ export class Player {
     const damage = 100;
     const knock = 16;
     this.fx?.explode(pos);
-    this.shake = Math.max(this.shake, 0.5);
+    this.shake = Math.max(this.shake, 1.0);
     // bots
     if (this._blastBots) this._blastBots(pos, radius, damage, knock * 1.15);
     // self splash / rocket jump
@@ -475,9 +484,12 @@ export class Player {
     this.fovPunch += 3 * falloff;
     const dmg = damage * falloff * (isSelf ? 0.3 : 1);
     if (dmg > 0.5) {
-      this.invuln = 0;
-      this.hurt(dmg, null);
-      this.invuln = Math.min(this.invuln, 0.12);
+      // don't strip a debug/god i-frame window (invuln >= 5)
+      if (this.invuln < 5) {
+        this.invuln = 0;
+        this.hurt(dmg, null);
+        this.invuln = Math.min(this.invuln, 0.12);
+      }
     }
     return true;
   }

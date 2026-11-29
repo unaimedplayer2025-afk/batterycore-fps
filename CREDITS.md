@@ -2,7 +2,7 @@
 
 **BATTERYCORE FPS**
 
-- Original concept, mood art, and battle music — John Scotto
+- Original concept and mood art — John Scotto
 - Game implementation — built in the browser with the tools below
 
 ## Libraries
@@ -19,9 +19,7 @@ Viewmodels:
 - Battery gun — [Scifi Assault Rifle](https://poly.pizza/m/JqdHbURERk) by Quaternius, CC0 1.0, restyled the same way.
 
 
-Battle music (`audio/battle.mp3`, `audio/battle.ogg`) is John's track, used with his permission.
-
-Sound effects are synthesized in the browser (Web Audio API). This game does not use the Wadget soundtrack.
+There is no music in this build. Sound effects are synthesized in the browser (Web Audio API). This game does not use the Wadget soundtrack. M mutes the sound effects.
 
 ## Style reference
 

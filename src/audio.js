@@ -1,9 +1,8 @@
-// Music (John's battle track) + synthesized SFX. Never Wadget.
+// Synthesized SFX only. No music, and never the Wadget soundtrack.
 
 let ctx = null;
 let master = null;
 let sfxGain = null;
-let music = null;
 let muted = false;
 let started = false;
 
@@ -24,46 +23,32 @@ function ac() {
 export function isMuted() { return muted; }
 
 export function initAudio() {
-  music = new Audio();
-  music.loop = true;
-  music.preload = 'auto';
-  music.volume = 0.48;
-  const canOgg = music.canPlayType('audio/ogg; codecs="vorbis"');
-  music.src = canOgg ? 'audio/battle.ogg' : 'audio/battle.mp3';
   try {
     if (localStorage.getItem('bc_mute') === '1') setMuted(true);
   } catch (_) {}
   updateMuteLabel();
 }
 
-export function startMusic() {
+// Resume the audio context on first input so SFX can play. No music.
+export function startAudio() {
   started = true;
   ac();
-  if (!muted) {
-    music.play().catch(() => {});
-  }
 }
 
 export function setMuted(m) {
   muted = !!m;
   try { localStorage.setItem('bc_mute', muted ? '1' : '0'); } catch (_) {}
-  if (music) {
-    music.muted = muted;
-    if (!muted && started) music.play().catch(() => {});
-  }
   if (master) master.gain.value = muted ? 0 : 1;
   updateMuteLabel();
 }
 
 export function toggleMute() { setMuted(!muted); }
 
-export function musicPlaying() {
-  return !!(music && !music.paused && !music.muted && !muted);
-}
+export function musicPlaying() { return false; }
 
 function updateMuteLabel() {
   const el = document.getElementById('mute');
-  if (el) el.textContent = muted ? 'M MUSIC OFF' : 'M MUSIC ON';
+  if (el) el.textContent = muted ? 'M SOUND OFF' : 'M SOUND ON';
 }
 
 function env(gain, t, a, h, d, vol) {
@@ -129,7 +114,6 @@ export const sfx = {
     tone(420, 0.08, 'square', 0.08, 120);
   },
   boom() {
-    // layered Q3-ish boom: sub hit, mid crunch, air crack
     noise(0.45, 0.7, 90, 0.35);
     noise(0.22, 0.4, 500, 0.5);
     noise(0.12, 0.28, 2200, 0.8);
@@ -138,6 +122,7 @@ export const sfx = {
     tone(180, 0.16, 'sawtooth', 0.12, 50);
   },
   ammo() { tone(300, 0.07, 'square', 0.1, 500); tone(620, 0.1, 'square', 0.1, 980); tone(900, 0.08, 'square', 0.08, 1400); },
+  gate() { tone(80, 0.5, 'sine', 0.18, 40); tone(180, 0.35, 'triangle', 0.1, 60); noise(0.4, 0.25, 200, 0.4); },
 };
 
 export function isAudioStarted() { return started; }
