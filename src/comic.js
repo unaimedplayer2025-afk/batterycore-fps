@@ -31,6 +31,7 @@ uniform vec3 uDir;
 uniform float uAmbient;
 uniform float uLight;
 uniform float uFlash;
+uniform float uShade;
 varying vec3 vN;
 varying vec3 vW;
 varying vec2 vUv;
@@ -57,6 +58,8 @@ void main() {
   float shade = uAmbient + uLight * bands(ndl);
   // faint cool fill from below so undersides aren't a flat void
   shade += 0.14 * max(0.0, n.y * 0.5 + 0.5);
+  // ink-painted maps already carry their own shading; keep only a light kiss of form
+  shade = mix(0.94, shade, uShade);
   vec3 col = base * shade;
   col += uEmissive;
 
@@ -169,7 +172,7 @@ void main() {
   gl_FragColor = vec4(clamp(inked, 0.0, 1.0), 1.0);
 }`;
 
-export function makeToonMaterial({ color = 0x888888, emissive = 0x000000, map = null, emissiveIntensity = 1 } = {}) {
+export function makeToonMaterial({ color = 0x888888, emissive = 0x000000, map = null, emissiveIntensity = 1, shade = 1 } = {}) {
   const col = new THREE.Color(color);
   const em = new THREE.Color(emissive).multiplyScalar(emissiveIntensity);
   const mat = new THREE.ShaderMaterial({
@@ -178,6 +181,7 @@ export function makeToonMaterial({ color = 0x888888, emissive = 0x000000, map = 
       uEmissive: { value: em },
       uMap: { value: map },
       uUseMap: { value: map ? 1 : 0 },
+      uShade: { value: shade },
       ...lightU,
     },
     vertexShader: TOON_VERT,

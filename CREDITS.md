@@ -3,6 +3,7 @@
 **BATTERYCORE FPS**
 
 - Original concept and mood art — John Scotto
+- Environment illustrations and concept art — sub7 (with John Scotto)
 - Game implementation — built in the browser with the tools below
 
 ## Libraries
@@ -12,7 +13,9 @@
 
 ## Assets
 
-Arena surfaces, banners, ink blot decals, paper grain, the lightning sword, rockets, and spider bots are generated at runtime.
+Environment art (castle stone, wet cobblestone, crystal cave walls, storm and cave-ceiling panoramas, HUD menu frame, spider-bot concept sheet, and the harbor spider-dragon reference) — illustrations by sub7, approved by John Scotto. Compressed copies live in `assets/art/` (runtime) and `assets/ref/` (reference only; the dragon is not in the game yet).
+
+Banners, ink blot decals, paper grain, the lightning sword, rockets, parody coins, and the in-game spider-bot meshes are generated at runtime. The bot meshes follow sub7's concept sheet (gunmetal body, two red eyes, blue core, segmented legs).
 
 Viewmodels:
 - Rocket launcher — [Rocket Launcher](https://poly.pizza/m/GCqUvqleqN) by [Quaternius](https://quaternius.com/), CC0 1.0, restyled with BatteryCore toon materials and a blue cell.

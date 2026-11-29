@@ -78,6 +78,16 @@
   .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     text-align:center;z-index:5;background:rgba(0,0,0,.55)}
   .screen.off{display:none}
+  .screen.framed{background:rgba(0,0,0,.58)}
+  .screen.framed::after{
+    content:"";
+    position:absolute;inset:0;
+    background:url("./assets/art/hud_frame.webp") center / 100% 100% no-repeat;
+    pointer-events:none;
+    z-index:1;
+  }
+  .screen.framed > *{position:relative;z-index:2}
+
   h1{margin:0;font-size:clamp(40px,9vw,108px);letter-spacing:.18em;line-height:.9;color:#f2f2f0;
     text-shadow:4px 4px 0 #000,0 0 0 3px #000}
   h1 em{font-style:normal;color:#e10600;display:block;font-size:.42em;letter-spacing:.4em;margin-top:.25em}
@@ -136,7 +146,7 @@
   <div id="toast"></div>
 </div>
 <div id="fade"></div>
-<div class="screen" id="title">
+<div class="screen framed" id="title">
   <h1>BATTERYCORE<em>FPS</em></h1>
   <div class="tag">STOP THE SWARM</div>
   <div class="press">CLICK TO PLAY</div>
@@ -150,7 +160,7 @@
     <div><b>M</b> MUTE SOUND &nbsp;&nbsp; <b>ESC</b> PAUSE</div>
   </div>
 </div>
-<div class="screen off" id="pause">
+<div class="screen framed off" id="pause">
   <h1>PAUSED</h1>
   <div class="press">CLICK TO RESUME</div>
 </div>
@@ -159,7 +169,7 @@
   <div class="sub" id="deadSub">THE SWARM TAKES THE COURTYARD</div>
   <div class="press">CLICK TO RESTART</div>
 </div>
-<div class="screen off" id="cont">
+<div class="screen framed off" id="cont">
   <div class="panel" style="padding:36px 48px;max-width:720px">
     <div class="endTitle win">TO BE CONTINUED</div>
     <div class="sub" style="color:#1ea0ff;margin-top:18px;font-size:clamp(18px,3vw,32px)">THE HARBOR</div>

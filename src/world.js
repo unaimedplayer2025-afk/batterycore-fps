@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js';
 import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js';
+import { applyBoxUVs, TILE, makeSkySphere } from './art.js';
 
 const INNER = 18; // half-extent of the playable floor
 
 export class World {
-  constructor(scene) {
+  constructor(scene, art = null) {
     this.scene = scene;
+    this.art = art;
+    this._mats = {};
     this.boxes = [];
     this.ramps = [];
     this.pads = [];
@@ -24,9 +27,9 @@ export class World {
     this.gate = { open: false, t: 0, doors: [], cols: [], arrow: null };
 
     this.floorTex = stoneFloorTex();
-    this.floorTex.repeat.set(16, 16);
+    this.floorTex.repeat.set(1, 1);
     this.wallTex = stoneWallTex();
-    this.wallTex.repeat.set(4, 2);
+    this.wallTex.repeat.set(1, 1);
     this.bannerMap = bannerTex();
     this.padMap = padGlowTex();
 
@@ -40,6 +43,32 @@ export class World {
     this._endArena();
 
     this.setArena('courtyard');
+    if (art) this.applyArt(art);
+  }
+
+  applyArt(art) {
+    if (!art) return;
+    this.art = art;
+    const paint = (mat, map, shade = 0.32) => {
+      if (!mat || !mat.uniforms) return;
+      mat.uniforms.uMap.value = map;
+      mat.uniforms.uUseMap.value = 1;
+      mat.uniforms.uColor.value.set(0xffffff);
+      if (mat.uniforms.uShade) mat.uniforms.uShade.value = shade;
+    };
+    paint(this._mats.yardFloor, art.floorCobble);
+    paint(this._mats.yardWall, art.wallCastle);
+    paint(this._mats.cavePlat, art.wallCave);
+    paint(this._mats.caveWall, art.wallCave);
+    const putSky = (name, map, radius) => {
+      const a = this.arenas[name];
+      if (!a) return;
+      if (a.sky) a.group.remove(a.sky);
+      a.sky = makeSkySphere(map, radius);
+      a.group.add(a.sky);
+    };
+    putSky('courtyard', art.skyStorm, 80);
+    putSky('cave', art.skyCave, 70);
   }
 
   _beginArena(name, meta) {
@@ -64,6 +93,8 @@ export class World {
     a.pickups = this.pickups;
     a.banners = this._banners || [];
     a.safeSpots = this.safeSpots.slice();
+    a.sky = this._sky || a.sky || null;
+    this._sky = null;
   }
 
   _bindArena(name) {
@@ -140,7 +171,9 @@ export class World {
   }
 
   _box(x, y, z, sx, sy, sz, mat, addCol = true) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+    const geo = new THREE.BoxGeometry(sx, sy, sz);
+    applyBoxUVs(geo, sx, sy, sz, (mat && mat.userData && mat.userData.tile) || TILE.wall);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
     this.group.add(mesh);
     if (addCol) {
@@ -153,14 +186,22 @@ export class World {
   }
 
   _build() {
-    const floorMat = makeToonMaterial({ color: 0xffffff, map: this.floorTex });
-    const wallMat = makeToonMaterial({ color: 0xffffff, map: this.wallTex });
+    const shade = this.art ? 0.32 : 1;
+    const floorMat = makeToonMaterial({ color: 0xffffff, map: this.floorTex, shade });
+    floorMat.userData.tile = TILE.floor;
+    const wallMat = makeToonMaterial({ color: 0xffffff, map: this.wallTex, shade });
+    wallMat.userData.tile = TILE.wall;
+    this._mats.yardFloor = floorMat;
+    this._mats.yardWall = wallMat;
     const darkMat = makeToonMaterial({ color: 0x4a4a4a });
     const trimMat = makeToonMaterial({ color: 0x2a2a2a });
     const accentBlue = makeToonMaterial({ color: 0x111111, emissive: 0x1ea0ff, emissiveIntensity: 0.55 });
 
     // Floor
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(INNER * 2 + 8, 0.6, INNER * 2 + 8), floorMat);
+    const fw = INNER * 2 + 8, fh = 0.6, fd = INNER * 2 + 8;
+    const floorGeo = new THREE.BoxGeometry(fw, fh, fd);
+    applyBoxUVs(floorGeo, fw, fh, fd, TILE.floor);
+    const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.position.y = -0.3;
     this.group.add(floor);
     this.boxes.push({
@@ -202,7 +243,7 @@ export class World {
 
     // Four center pillars
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const p = this._box(sx * 5.5, 3, sz * 5.5, 1.4, 6, 1.4, darkMat);
+      const p = this._box(sx * 5.5, 3, sz * 5.5, 1.4, 6, 1.4, wallMat);
       addHullOutline(p, 0.05);
       // cap
       this._box(sx * 5.5, 6.2, sz * 5.5, 1.8, 0.4, 1.8, trimMat, false);
@@ -289,23 +330,13 @@ export class World {
     this._makePickup('ethereal', new THREE.Vector3(-12.5, 3.6 + 0.45, -4));
     this._makePickup('butcoin', new THREE.Vector3(-14.0, 3.6 + 0.55, -2.4));
 
-    // Sky / fog backdrop — a dark dome
+    // Sky placeholder (replaced by the storm panorama in applyArt)
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(80, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0b0b0e, side: THREE.BackSide })
+      new THREE.MeshBasicMaterial({ color: 0x0b0b0e, side: THREE.BackSide, fog: false })
     );
     this.group.add(sky);
-
-    // Distant silhouette "city" spikes beyond the walls
-    const silMat = makeToonMaterial({ color: 0x000000 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + 0.2;
-      const r = 32 + (i % 3) * 4;
-      const h = 6 + (i * 7) % 16;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(3 + (i % 3), h, 3), silMat);
-      m.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
-      this.group.add(m);
-    }
+    this._sky = sky;
   }
 
   _makeRamp(x0, x1, z0, z1, y0, y1, axis, dir, mat) {
@@ -315,7 +346,11 @@ export class World {
     const len = axis === 'x' ? (maxx - minx) : (maxz - minz);
     const width = axis === 'x' ? (maxz - minz) : (maxx - minx);
     const rise = y1 - y0;
-    const geo = new THREE.BoxGeometry(axis === 'x' ? len : width, 0.35, axis === 'x' ? width : len);
+    const sx = axis === 'x' ? len : width;
+    const sy = 0.35;
+    const sz = axis === 'x' ? width : len;
+    const geo = new THREE.BoxGeometry(sx, sy, sz);
+    applyBoxUVs(geo, sx, sy, sz, (mat && mat.userData && mat.userData.tile) || TILE.floor);
     const mesh = new THREE.Mesh(geo, mat);
     const ang = Math.atan2(rise, len);
     if (axis === 'x') {
@@ -824,17 +859,23 @@ export class World {
   }
 
   _buildCave() {
-    const stone = makeToonMaterial({ color: 0xffffff, map: this.floorTex });
-    const wall = makeToonMaterial({ color: 0xffffff, map: this.wallTex });
+    const shade = this.art ? 0.32 : 1;
+    const stone = makeToonMaterial({ color: 0xffffff, map: this.floorTex, shade });
+    stone.userData.tile = TILE.cave;
+    const wall = makeToonMaterial({ color: 0xffffff, map: this.wallTex, shade });
+    wall.userData.tile = TILE.cave;
+    this._mats.cavePlat = stone;
+    this._mats.caveWall = wall;
     const dark = makeToonMaterial({ color: 0x1a1a1e });
     const trim = makeToonMaterial({ color: 0x101014 });
 
-    // Backdrop
+    // Backdrop placeholder (replaced by the cave-ceiling panorama in applyArt)
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(70, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x05060a, side: THREE.BackSide })
+      new THREE.MeshBasicMaterial({ color: 0x05060a, side: THREE.BackSide, fog: false })
     );
     this.group.add(sky);
+    this._sky = sky;
 
     // Dark drop plane far below (visual only)
     const voidMat = makeToonMaterial({ color: 0x000000 });
@@ -889,9 +930,7 @@ export class World {
     ]) {
       this._box(x, 6, z, sx, 14, sz, wall, false);
     }
-    // hanging ceiling slabs
-    this._box(0, 12, 4, 22, 1.2, 30, dark, false);
-    this._box(-8, 10.5, -8, 6, 0.8, 6, dark, false);
+    // hanging ceiling slabs omitted so the cave panorama can read above
 
     // Crystals
     const crystals = [

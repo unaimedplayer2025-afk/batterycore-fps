@@ -4,7 +4,7 @@ A browser first-person shooter with a Quake 3 feel and a Sin City comic look. Yo
 
 The courtyard has three waves, then a gate opens into a crystal cave (three more waves, including armored bots). After the cave, a "To be continued — The Harbor" panel; the harbor and dragon are still later.
 
-Falling off the map in either arena teleports you back to the nearest safe platform with a bit of damage (you cannot die from a fall). Background music (provided by John) loops quietly under the sound effects, starting on the first click. M mutes both.
+Falling off the map in either arena teleports you back to the nearest safe platform with a bit of damage (you cannot die from a fall). Courtyard and cave walls, floors, and skies use illustrations by sub7 (approved by John); the same HUD frame appears on the title, pause, and 'TO BE CONTINUED' screens only. Background music (provided by John) loops quietly under the sound effects, starting on the first click. M mutes both. See CREDITS.md.
 
 Pickups are parody crypto coins: **BORK** (health), **ETHE-REAL** (rockets), **SOUL** (battery cells), **XRIP** (armor), and a rare gold **BUTCOIN** (full refill and a short overcharge). They are original riffs, not the real logos.
 

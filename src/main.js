@@ -6,6 +6,7 @@ import { Swarm } from './bots.js';
 import { FX } from './fx.js';
 import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js';
 import { loadWeaponModels } from './weapons.js';
+import { loadArtTextures } from './art.js';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('q') === 'low';
@@ -469,7 +470,12 @@ window.__dbg = {
   },
 };
 
-window.__ready = true;
+window.__ready = false;
+loadArtTextures()
+  .then((art) => { world.applyArt(art); })
+  .catch((e) => console.warn('art load failed, using procedural fallback', e))
+  .finally(() => { window.__ready = true; });
 
 show('title');
 requestAnimationFrame(frame);
+

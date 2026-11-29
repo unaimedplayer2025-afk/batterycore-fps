@@ -16,30 +16,57 @@ function angDelta(from, to) {
 function makeBotMesh(scale = 1) {
   const g = new THREE.Group();
   const s = scale;
-  const bodyMat = makeToonMaterial({ color: 0x4a4a4a });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.32 * s, 10, 8), bodyMat);
-  body.scale.set(1.08, 0.58, 1.06);
+  // Gunmetal / black chrome body — concept sheet: glossy dark, rivets, red eyes, blue core.
+  const bodyMat = makeToonMaterial({ color: 0x1a1a1e, shade: 0.7 });
+  const limbMat = makeToonMaterial({ color: 0x101014, shade: 0.65 });
+  const jointMat = makeToonMaterial({ color: 0x2a2a30, shade: 0.7 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.32 * s, 12, 10), bodyMat);
+  body.scale.set(1.12, 0.62, 1.1);
   g.add(body);
   addHullOutline(body, 0.045 * s);
 
   const ab = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 8, 6), bodyMat);
-  ab.position.set(0, -0.03 * s, -0.30 * s);
-  ab.scale.set(0.88, 0.55, 1.08);
+  ab.position.set(0, -0.03 * s, -0.32 * s);
+  ab.scale.set(0.9, 0.55, 1.1);
   g.add(ab);
   addHullOutline(ab, 0.03 * s);
 
-  const eyeMat = makeToonMaterial({ color: 0x200000, emissive: 0xe10600, emissiveIntensity: 1.5 });
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13 * s, 8, 6), eyeMat);
-  eye.position.set(0, 0.04 * s, 0.24 * s);
-  g.add(eye);
-  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05 * s, 6, 4),
-    makeToonMaterial({ color: 0x000000, emissive: 0xff2a20, emissiveIntensity: 2 }));
-  pupil.position.set(0, 0.04 * s, 0.34 * s);
-  g.add(pupil);
+  // Thin collar / seam rings so the body reads as plated metal
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.26 * s, 0.012 * s, 6, 16),
+    jointMat
+  );
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.04 * s;
+  ring.scale.set(1.05, 0.7, 1);
+  g.add(ring);
 
-  // 8 legs, 2 segments each. +Z of the root points radially out from the body.
+  const eyeMat = makeToonMaterial({ color: 0x200000, emissive: 0xe10600, emissiveIntensity: 1.7 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0xff2a20 });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07 * s, 8, 6), eyeMat);
+    eye.position.set(sx * 0.1 * s, 0.06 * s, 0.26 * s);
+    g.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.028 * s, 6, 4), pupilMat);
+    pupil.position.set(sx * 0.1 * s, 0.06 * s, 0.325 * s);
+    g.add(pupil);
+  }
+
+  // Glowing blue core: mouth cell on the front, larger dorsal cell on the back
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0x1ea0ff });
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.07 * s, 8, 6), coreMat);
+  mouth.position.set(0, -0.02 * s, 0.30 * s);
+  g.add(mouth);
+  const dorsal = new THREE.Mesh(new THREE.SphereGeometry(0.11 * s, 8, 6), coreMat);
+  dorsal.position.set(0, 0.12 * s, -0.16 * s);
+  g.add(dorsal);
+  const rear = new THREE.Mesh(new THREE.SphereGeometry(0.06 * s, 8, 6), coreMat);
+  rear.position.set(0, 0.0, -0.48 * s);
+  g.add(rear);
+
+  // 8 legs, 3 segments each (femur, tibia, pointed tarsus).
+  // Gait still drives root + lower (tibia group); the tip rides along.
   const legs = [];
-  const legMat = makeToonMaterial({ color: 0x111111 });
   const spreads = [0.42, 0.82, 1.22, 1.62];
   for (let i = 0; i < 8; i++) {
     const side = i < 4 ? 1 : -1;
@@ -47,20 +74,28 @@ function makeBotMesh(scale = 1) {
     const yaw = side * spreads[idx];
     const root = new THREE.Group();
     root.position.set(Math.sin(yaw) * 0.24 * s, -0.04 * s, Math.cos(yaw) * 0.17 * s);
-    const femurLen = 0.32 * s;
-    const tibiaLen = 0.34 * s;
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.038 * s, 0.038 * s, femurLen), legMat);
+    const femurLen = 0.28 * s;
+    const tibiaLen = 0.26 * s;
+    const tarsusLen = 0.16 * s;
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.026 * s, 0.02 * s, femurLen, 6), limbMat);
+    upper.rotation.x = Math.PI / 2;
     upper.position.z = femurLen * 0.5;
     addHullOutline(upper, 0.01 * s);
+    const joint = new THREE.Mesh(new THREE.SphereGeometry(0.022 * s, 6, 5), jointMat);
+    joint.position.z = femurLen;
     const lowerG = new THREE.Group();
     lowerG.position.z = femurLen;
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.03 * s, 0.03 * s, tibiaLen), legMat);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * s, 0.014 * s, tibiaLen, 6), limbMat);
+    lower.rotation.x = Math.PI / 2;
     lower.position.z = tibiaLen * 0.5;
     addHullOutline(lower, 0.008 * s);
-    lowerG.add(lower);
-    root.add(upper, lowerG);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.014 * s, tarsusLen, 5), limbMat);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = tibiaLen + tarsusLen * 0.45;
+    addHullOutline(tip, 0.006 * s);
+    lowerG.add(lower, tip);
+    root.add(upper, joint, lowerG);
     g.add(root);
-    // Alternating tetrapod: L1,L3,R2,R4 vs R1,R3,L2,L4
     const group = (idx + (side < 0 ? 1 : 0)) % 2;
     legs.push({
       root, lower: lowerG, side, idx, group,
@@ -72,7 +107,6 @@ function makeBotMesh(scale = 1) {
   }
   g.userData.legs = legs;
   g.userData.scale = scale;
-  g.userData.eye = eye;
   g.userData.body = body;
   return g;
 }
@@ -84,13 +118,31 @@ export class Bot {
     if (this.armored) scale = Math.max(scale, 1.55);
     this.mesh = makeBotMesh(scale);
     if (this.armored) {
-      const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55 * scale, 0.22 * scale, 0.5 * scale),
-        makeToonMaterial({ color: 0xc8c8d0 })
+      const plateMat = makeToonMaterial({ color: 0x3a3a42, shade: 0.55 });
+      const rimMat = makeToonMaterial({ color: 0x5a5a64, shade: 0.55 });
+      const carapace = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58 * scale, 0.16 * scale, 0.52 * scale),
+        plateMat
       );
-      plate.position.set(0, 0.08 * scale, -0.05 * scale);
-      addHullOutline(plate, 0.05 * scale);
-      this.mesh.add(plate);
+      carapace.position.set(0, 0.12 * scale, -0.04 * scale);
+      addHullOutline(carapace, 0.04 * scale);
+      this.mesh.add(carapace);
+      for (const sx of [-1, 1]) {
+        const side = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1 * scale, 0.2 * scale, 0.42 * scale),
+          plateMat
+        );
+        side.position.set(sx * 0.3 * scale, 0.02 * scale, -0.02 * scale);
+        addHullOutline(side, 0.03 * scale);
+        this.mesh.add(side);
+      }
+      const visor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36 * scale, 0.08 * scale, 0.12 * scale),
+        rimMat
+      );
+      visor.position.set(0, 0.1 * scale, 0.22 * scale);
+      addHullOutline(visor, 0.02 * scale);
+      this.mesh.add(visor);
     }
     this.mesh.position.copy(pos);
     this.mesh.position.y = (pos.y > 0.2 ? pos.y : 0) + STAND_H * scale;
