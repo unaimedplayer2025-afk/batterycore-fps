@@ -89,6 +89,56 @@
   }
   .screen.framed > *{position:relative;z-index:2}
 
+  /* John's painted title card: contain, never cropped; blurred fill on the sides */
+  #title.splash{
+    display:block;
+    background:#000;
+    cursor:pointer;
+  }
+  #title.splash::after{content:none}
+  #title .title-bg{
+    position:absolute;inset:-12%;
+    background:#000 url("./assets/art/title.jpg") center / cover no-repeat;
+    background-image:image-set(url("./assets/art/title.webp") type("image/webp"), url("./assets/art/title.jpg") type("image/jpeg"));
+    background-size:cover;
+    background-position:center;
+    filter:blur(36px) brightness(0.28) saturate(0.7);
+    transform:scale(1.12);
+    z-index:0;
+    pointer-events:none;
+  }
+  #title .title-picture{
+    position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    z-index:1;
+    pointer-events:none;
+  }
+  #title .title-art{
+    display:block;
+    width:auto;height:auto;
+    max-width:100%;max-height:100%;
+    object-fit:contain;
+    object-position:center;
+  }
+  #title .title-start{
+    position:absolute;
+    z-index:2;
+    margin:0;
+    bottom:4vh;
+    left:calc(50% + min(50vw, 50vh * 1008 / 1792) + 16px);
+    right:16px;
+    text-align:center;
+    pointer-events:none;
+    font-size:clamp(16px, 2.2vw, 26px);
+    text-shadow:0 2px 0 #000, 0 0 10px #000, 0 0 18px #000;
+  }
+  /* Narrow / tall: not enough side gutter, sit the prompt under the art */
+  @media (max-aspect-ratio: 1/1){
+    #title .title-picture{inset:0 0 58px 0}
+    #title .title-start{left:0;right:0;bottom:12px}
+  }
+
+
   h1{margin:0;font-size:clamp(40px,9vw,108px);letter-spacing:.18em;line-height:.9;color:#f2f2f0;
     text-shadow:4px 4px 0 #000,0 0 0 3px #000}
   h1 em{font-style:normal;color:#e10600;display:block;font-size:.42em;letter-spacing:.4em;margin-top:.25em}
@@ -147,19 +197,13 @@
   <div id="toast"></div>
 </div>
 <div id="fade"></div>
-<div class="screen framed" id="title">
-  <h1>BATTERYCORE<em>FPS</em></h1>
-  <div class="tag">STOP THE SWARM</div>
-  <div class="press">CLICK TO PLAY</div>
-  <div class="keys">
-    <div><b>W A S D</b> MOVE</div>
-    <div><b>MOUSE</b> LOOK / FIRE</div>
-    <div><b>SPACE</b> JUMP</div>
-    <div><b>1 / 2 / 3</b> ROCKET / SWORD / LIGHTNING</div>
-    <div><b>HOLD FIRE</b> SWORD LUNGE</div>
-    <div><b>JUMP + FIRE DOWN</b> ROCKET JUMP</div>
-    <div><b>M</b> MUTE SOUND &nbsp;&nbsp; <b>ESC</b> PAUSE</div>
-  </div>
+<div class="screen splash" id="title">
+  <div class="title-bg" aria-hidden="true"></div>
+  <picture class="title-picture">
+    <source srcset="./assets/art/title.webp" type="image/webp">
+    <img class="title-art" src="./assets/art/title.jpg" alt="BATTERYCORE FPS — Stop the Swarm">
+  </picture>
+  <div class="press title-start">CLICK TO START</div>
 </div>
 <div class="screen framed off" id="pause">
   <h1>PAUSED</h1>

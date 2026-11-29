@@ -3,6 +3,7 @@
 **BATTERYCORE FPS**
 
 - Original concept and mood art — John Scotto
+- Title screen illustration — John Scotto (`assets/art/title.webp`, with a JPEG fallback)
 - Environment illustrations and concept art — sub7 (with John Scotto)
 - Game implementation — built in the browser with the tools below
 
@@ -12,6 +13,8 @@
   Vendored under `vendor/three/`.
 
 ## Assets
+
+The title screen painting is by John Scotto (`assets/art/title.webp`, JPEG fallback).
 
 Environment art (castle stone, wet cobblestone, crystal cave walls, storm and cave-ceiling panoramas, HUD menu frame, spider-bot concept sheet, and the harbor spider-dragon reference) — illustrations by sub7, approved by John Scotto. Compressed copies live in `assets/art/` (runtime) and `assets/ref/` (reference only; the dragon is not in the game yet).
 
