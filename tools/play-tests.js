@@ -130,7 +130,7 @@ async function withPage(fn) {
     await snap(page, '06-lunge');
     pass('sword-lunge', 'held');
 
-    // battery gun (key 3)
+    // lightning gun (key 3, hold fire, drains cells)
     await page.keyboard.press('Digit3');
     await sleep(80);
     s = await st(page);
@@ -143,6 +143,46 @@ async function withPage(fn) {
     else fail('gun', 'weapon=' + s.p.weapon + ' ammo=' + s.p.ammo);
     await snap(page, '07-gun');
     await snap(page, '19-gun');
+
+    // lightning beam: herd a bot, hold fire, confirm damage / kill and cell drain
+    await page.evaluate(() => {
+      __dbg.god();
+      __dbg.setWeapon(3);
+      __dbg.setPos(0, 0, 8);
+      if (__dbg.ammo) __dbg.ammo(80);
+      if (__dbg.herdBots) __dbg.herdBots(3.2);
+    });
+    await sleep(250);
+    let pre = await st(page);
+    const cells0 = pre.p.cells;
+    const killsLg0 = pre.kills;
+    const botHp0 = (pre.bots[0] && pre.bots[0].hp) || 0;
+    // aim the crosshair at the nearest bot (eye is 1.55 m up)
+    await page.evaluate(() => {
+      const s = __dbg.snapshot();
+      let best = null, bd = 1e9;
+      for (const b of s.bots) {
+        const d = Math.hypot(b.x - s.p.x, b.z - s.p.z);
+        if (d < bd) { bd = d; best = b; }
+      }
+      if (!best) return;
+      const yaw = Math.atan2(-(best.x - s.p.x), -(best.z - s.p.z));
+      const eyeY = s.p.y + 1.55;
+      const pitch = Math.atan2(best.y - eyeY, Math.max(0.3, bd));
+      __dbg.look((s.p.yaw - yaw) / 0.0022, (s.p.pitch - pitch) / 0.0022);
+    });
+    await page.mouse.down();
+    await sleep(900);
+    await page.mouse.up();
+    await sleep(80);
+    let post = await st(page);
+    const botHp1 = post.bots.length ? Math.min(...post.bots.map((b) => b.hp)) : 0;
+    if (post.p.cells < cells0 && (post.kills > killsLg0 || (botHp0 && botHp1 < botHp0) || !post.bots.length)) {
+      pass('lightning-beam', 'cells ' + cells0 + ' -> ' + post.p.cells + ' kills ' + killsLg0 + ' -> ' + post.kills + ' hp ' + botHp0 + ' -> ' + botHp1);
+    } else {
+      fail('lightning-beam', 'cells ' + cells0 + ' -> ' + post.p.cells + ' kills ' + killsLg0 + ' -> ' + post.kills + ' bots=' + post.bots.length + ' hp ' + botHp0 + ' -> ' + botHp1);
+    }
+    await snap(page, '43-lightning-beam');
 
     // combat: walk into bots and slash until a kill or damage
     await page.evaluate(() => { __dbg.god(); __dbg.setWeapon(2); });

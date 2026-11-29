@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js';
 import { sfx } from './audio.js';
-import { makeLightningSword, makeProceduralLauncher, makeProceduralRifle, makeRocketMesh } from './weapons.js';
+import { makeLightningSword, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js';
 
 const Q = {
   gravity: 26,
@@ -47,7 +47,7 @@ export class Player {
     this.maxRockets = 25;
     this.cells = 80;
     this.maxCells = 80;
-    this.weapon = 1; // 1 rocket, 2 sword, 3 gun
+    this.weapon = 1; // 1 rocket, 2 sword, 3 lightning
     this.dead = false;
     this.invuln = 0;
 
@@ -80,6 +80,7 @@ export class Player {
   }
 
   reset() {
+    this.stopLightning();
     for (const b of this.bolts) this.world.scene.remove(b.mesh);
     this.bolts.length = 0;
     for (const r of this.rocketsInFlight) this.world.scene.remove(r.mesh);
@@ -117,8 +118,9 @@ export class Player {
     this._mountVM('rocket', makeProceduralLauncher(), new THREE.Vector3(0.42, -0.22, -0.55), new THREE.Euler(0.12, 0.18, 0.06), 0.58);
     this._addFlash('rocket', new THREE.Vector3(0, 0.04, -0.52), 0.11);
     this._mountVM('sword', makeLightningSword(), new THREE.Vector3(0.30, -0.24, -0.52), new THREE.Euler(0.35, 0.08, -0.18), 0.72);
-    this._mountVM('gun', makeProceduralRifle(), new THREE.Vector3(0.32, -0.12, -0.62), new THREE.Euler(0.08, 0.12, 0.02), 0.62);
-    this._addFlash('gun', new THREE.Vector3(0, 0.03, -0.48), 0.07);
+    this._mountVM('gun', makeLightningGun(), new THREE.Vector3(0.40, -0.20, -0.58), new THREE.Euler(0.10, 0.16, 0.05), 0.85);
+    this._addFlash('gun', new THREE.Vector3(0, 0.0, -0.56), 0.09);
+    this.vm.gun.userData.coil = this.vm.gun.children[0] && this.vm.gun.children[0].userData.coil;
     this._rest = {};
     for (const k of ['rocket', 'sword', 'gun']) {
       this._rest[k] = { pos: this.vm[k].position.clone(), rot: this.vm[k].rotation.clone() };
@@ -164,11 +166,6 @@ export class Player {
       this.vm.rocket.add(ring);
       this._rest.rocket = { pos: this.vm.rocket.position.clone(), rot: this.vm.rocket.rotation.clone() };
     }
-    if (models.rifle) {
-      this._mountVM('gun', models.rifle, new THREE.Vector3(0.34, -0.08, -0.68), new THREE.Euler(0.08, 0.16, 0.03), 0.34);
-      this._addFlash('gun', new THREE.Vector3(0, 0.04, -0.42), 0.07);
-      this._rest.gun = { pos: this.vm.gun.position.clone(), rot: this.vm.gun.rotation.clone() };
-    }
     this._showWeapon();
   }
 
@@ -191,8 +188,8 @@ export class Player {
     this.vm.gun.visible = this.weapon === 3;
     const el = document.getElementById('wepLbl');
     if (el) {
-      el.textContent = this.weapon === 1 ? 'ROCKET' : this.weapon === 2 ? 'SWORD' : 'BATTERY GUN';
-      el.className = this.weapon === 2 ? 'sword' : this.weapon === 1 ? 'rocket' : '';
+      el.textContent = this.weapon === 1 ? 'ROCKET' : this.weapon === 2 ? 'SWORD' : 'LIGHTNING';
+      el.className = this.weapon === 2 ? 'sword' : this.weapon === 1 ? 'rocket' : 'lightning';
     }
   }
 
@@ -202,6 +199,7 @@ export class Player {
     this.weapon = n;
     this.charging = false;
     this.charge = 0;
+    this.stopLightning();
     this._showWeapon();
     sfx.switch();
   }
@@ -305,7 +303,7 @@ export class Player {
     } else if (pk === 'soul') {
       this.cells = Math.min(this.maxCells, this.cells + 40);
       sfx.coin();
-      this._toast('+40 CELLS  SOUL', '#ffb040');
+      this._toast('+40 LIGHTNING CELLS  SOUL', '#5ad8ff');
     } else if (pk === 'butcoin') {
       this.hp = 100;
       this.armor = Math.min(100, this.armor + 75);
@@ -316,7 +314,7 @@ export class Player {
       this._toast('BUTCOIN!  FULL REFILL', '#f5d76e');
     }
 
-    // weapons: 1 rocket, 2 sword, 3 gun
+    // weapons: 1 rocket, 2 sword, 3 lightning
     if (this.weapon === 1) this._rocket(dt);
     else if (this.weapon === 2) this._sword(dt);
     else this._gun(dt);
@@ -490,13 +488,6 @@ export class Player {
       let hit = null;
       if (hitB && (!hitW || hitB.dist <= hitW.dist)) hit = { point: hitB.point, normal: r.dir.clone().multiplyScalar(-1), bot: hitB.bot };
       else if (hitW) hit = hitW;
-      r.smoke += dt;
-      if (r.smoke > 0.012) {
-        r.smoke = 0;
-        this.fx?.smoke(r.mesh.position.clone().addScaledVector(r.dir, -0.25));
-        this.fx?.smoke(r.mesh.position.clone().addScaledVector(r.dir, -0.05));
-        this.fx?.sparkTrail(r.mesh.position.clone());
-      }
       if (hit || r.life <= 0) {
         const pos = hit ? hit.point.clone() : r.mesh.position.clone();
         if (hit && hit.normal) pos.addScaledVector(hit.normal, 0.06);
@@ -601,17 +592,62 @@ export class Player {
     }
   }
 
+  stopLightning() {
+    this._lgOn = false;
+    this.lgTick = 0;
+    sfx.lgStop();
+    this.fx?.setLightning(null, null, false);
+  }
+
   _gun(dt) {
     const ch = document.getElementById('charge');
     if (ch) ch.classList.remove('on');
-    if (this.mouseDown && this.fireCool <= 0 && this.cells > 0) {
-      this.fireCool = this.overcharge > 0 ? 0.07 : 0.1;
-      this.cells--;
-      this.muzzle = 1;
-      this.fovPunch = 1.2;
-      sfx.shoot();
-      this._fireBolt();
+    const firing = this.mouseDown && !this.dead && this.cells > 0;
+    if (!firing) {
+      this.stopLightning();
+      return;
     }
+    if (!this._lgOn) {
+      this._lgOn = true;
+      this.lgTick = 0;
+      sfx.lgStart();
+    }
+    this.muzzle = 1;
+    this.fovPunch = Math.max(this.fovPunch, 0.55);
+    this.shake = Math.max(this.shake, 0.1);
+
+    const origin = this.cam.position.clone();
+    const dir = new THREE.Vector3();
+    this.cam.getWorldDirection(dir);
+    const range = 19;
+    const hitW = this.world.raycast(origin, dir, range);
+    const hitB = this._boltBot ? this._boltBot(origin, dir, range) : null;
+    let hit = null, isBot = false;
+    if (hitB && (!hitW || hitB.dist <= hitW.dist)) { hit = hitB; isBot = true; }
+    else if (hitW) hit = hitW;
+    const end = hit && hit.point
+      ? hit.point.clone()
+      : origin.clone().addScaledVector(dir, range);
+    const muz = origin.clone()
+      .addScaledVector(dir, 0.48)
+      .addScaledVector(this._right, 0.18);
+    muz.y -= 0.10;
+    this.fx?.setLightning(muz, end, true, !!hit);
+
+    this.lgTick -= dt;
+    if (this.lgTick <= 0) {
+      this.lgTick = this.overcharge > 0 ? 0.06 : 0.08;
+      this.cells = Math.max(0, this.cells - 1);
+      if (isBot && hit.bot) {
+        const dmg = this.overcharge > 0 ? 13 : 10;
+        hit.bot.hurt(dmg, dir, 1.4);
+        this.fx?.sparks(end, 0xc8f4ff, 5);
+        this._flashCross();
+      } else if (hit) {
+        this.fx?.sparks(end, 0x8ad4ff, 3);
+      }
+    }
+    if (this.cells <= 0) this.stopLightning();
   }
 
   _fireBolt() {
@@ -711,13 +747,16 @@ export class Player {
     }
     if (this.vm.gun.visible) {
       const p = this._rest.gun.pos, r = this._rest.gun.rot;
-      const kick = this.muzzle;
+      const kick = this.muzzle * 0.35;
+      const firing = this._lgOn;
       this.vm.gun.position.set(
         p.x + bobX * move,
-        p.y + bobY * move + this.landDip * 0.4,
-        p.z + kick * 0.08
+        p.y + bobY * move + this.landDip * 0.4 + (firing ? Math.sin(this.bob * 30) * 0.004 : 0),
+        p.z + kick * 0.05
       );
-      this.vm.gun.rotation.set(r.x - kick * 0.12, r.y, r.z);
+      this.vm.gun.rotation.set(r.x - kick * 0.06, r.y, r.z);
+      const coil = this.vm.gun.userData.coil;
+      if (coil) coil.rotation.z += dt * (firing ? 14 : 1.2);
     }
     if (this.vm.rocket.visible) {
       const p = this._rest.rocket.pos, r = this._rest.rocket.rot;

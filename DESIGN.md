@@ -23,10 +23,10 @@ Quake 3 speed. Fast running and strafing, jump pads, air control, and bunny-hop 
 
 1. Rocket launcher (key 1, starting weapon) — slow visible rockets, splash damage, knockback, and rocket jumps.
 2. Lightning sword (key 2) — fast melee slash with a white ink arc; hold fire for a charged lunge.
-3. Battery gun (key 3) — blue rapid-fire bolts, muzzle flash, ink-splat impacts.
+3. Lightning gun (key 3) — Quake 3-style hold-to-fire hitscan beam (~19 m), jagged electric blue-white bolt, impact sparks, drains SOUL cells.
 4. Overcharge (later) — meter blast that fries nearby bots.
 
-Phase 1 ships the launcher, the sword, and the battery gun. The launcher and rifle viewmodels are restyled CC0 meshes; the sword is original.
+Phase 1 ships the launcher, the sword, and the lightning gun. The launcher viewmodel is a restyled CC0 mesh; the sword and lightning gun are original.
 
 
 ## Enemies

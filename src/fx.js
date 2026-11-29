@@ -345,4 +345,100 @@ export class FX {
       grav: 4,
     });
   }
+
+  // Jagged, flickering comic lightning beam. from/to are world-space points.
+  setLightning(from, to, active, impact = false) {
+    if (!this._beam) {
+      const group = new THREE.Group();
+      const mats = [
+        new THREE.MeshBasicMaterial({ color: 0x111111, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0x1ea0ff, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ color: 0xf4fbff, depthWrite: false }),
+      ];
+      const widths = [0.055, 0.028, 0.012];
+      const layers = [];
+      const SEGS = 14;
+      for (let L = 0; L < 3; L++) {
+        const segs = [];
+        for (let i = 0; i < SEGS; i++) {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 5), mats[L]);
+          m.visible = false;
+          segs.push(m);
+          group.add(m);
+        }
+        layers.push({ segs, width: widths[L] });
+      }
+      const spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xf4fbff, depthWrite: false })
+      );
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.1),
+        new THREE.MeshBasicMaterial({ color: 0x1ea0ff, depthWrite: false })
+      );
+      spark.visible = star.visible = false;
+      group.add(spark, star);
+      this.scene.add(group);
+      this._beam = { group, layers, spark, star, y: new THREE.Vector3(0, 1, 0) };
+    }
+    const b = this._beam;
+    b.group.visible = !!active && !!from && !!to;
+    if (!b.group.visible) {
+      b.spark.visible = b.star.visible = false;
+      return;
+    }
+    const dir = to.clone().sub(from);
+    const len = dir.length();
+    if (len < 0.05) {
+      b.group.visible = false;
+      return;
+    }
+    dir.multiplyScalar(1 / len);
+    const up = Math.abs(dir.y) < 0.9 ? b.y : new THREE.Vector3(1, 0, 0);
+    const right = new THREE.Vector3().crossVectors(dir, up).normalize();
+    const u = new THREE.Vector3().crossVectors(right, dir).normalize();
+    const segs = b.layers[0].segs.length;
+    const jag = 0.11 + Math.random() * 0.06;
+    // shared jagged polyline, each layer slightly offset
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const p = from.clone().addScaledVector(dir, t * len);
+      if (i > 0 && i < segs) {
+        const fall = Math.sin(t * Math.PI); // quieter near the ends
+        p.addScaledVector(right, (Math.random() - 0.5) * 2 * jag * fall);
+        p.addScaledVector(u, (Math.random() - 0.5) * 2 * jag * fall);
+      }
+      pts.push(p);
+    }
+    for (let L = 0; L < b.layers.length; L++) {
+      const layer = b.layers[L];
+      const off = L === 0 ? 0.012 : (L === 1 ? 0.004 : 0);
+      for (let i = 0; i < segs; i++) {
+        const a = pts[i], c = pts[i + 1];
+        const mid = a.clone().add(c).multiplyScalar(0.5);
+        if (off) {
+          mid.addScaledVector(right, (Math.random() - 0.5) * off);
+          mid.addScaledVector(u, (Math.random() - 0.5) * off);
+        }
+        const d = c.clone().sub(a);
+        const slen = Math.max(0.02, d.length());
+        d.multiplyScalar(1 / slen);
+        const mesh = layer.segs[i];
+        mesh.visible = true;
+        mesh.position.copy(mid);
+        mesh.scale.set(layer.width, slen, layer.width);
+        mesh.quaternion.setFromUnitVectors(b.y, d);
+      }
+    }
+    b.spark.visible = b.star.visible = !!impact;
+    if (impact) {
+      const s = 0.7 + Math.random() * 0.8;
+      b.spark.position.copy(to);
+      b.spark.scale.setScalar(s);
+      b.star.position.copy(to);
+      b.star.rotation.set(Math.random(), Math.random(), Math.random());
+      b.star.scale.setScalar(0.8 + Math.random() * 0.7);
+    }
+  }
 }

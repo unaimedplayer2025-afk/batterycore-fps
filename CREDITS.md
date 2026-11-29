@@ -15,11 +15,11 @@
 
 Environment art (castle stone, wet cobblestone, crystal cave walls, storm and cave-ceiling panoramas, HUD menu frame, spider-bot concept sheet, and the harbor spider-dragon reference) — illustrations by sub7, approved by John Scotto. Compressed copies live in `assets/art/` (runtime) and `assets/ref/` (reference only; the dragon is not in the game yet).
 
-Banners, ink blot decals, paper grain, the lightning sword, rockets, parody coins, and the in-game spider-bot meshes are generated at runtime. The bot meshes follow sub7's concept sheet (gunmetal body, two red eyes, blue core, segmented legs).
+Banners, ink blot decals, paper grain, the lightning sword, lightning gun, rockets, parody coins, and the in-game spider-bot meshes are generated at runtime. The bot meshes follow sub7's concept sheet (gunmetal body, two red eyes, blue core, segmented legs).
 
 Viewmodels:
 - Rocket launcher — [Rocket Launcher](https://poly.pizza/m/GCqUvqleqN) by [Quaternius](https://quaternius.com/), CC0 1.0, restyled with BatteryCore toon materials and a blue cell.
-- Battery gun — [Scifi Assault Rifle](https://poly.pizza/m/JqdHbURERk) by Quaternius, CC0 1.0, restyled the same way.
+The lightning gun viewmodel is original (prongs, glowing coil, cyan cell).
 
 
 Background music is a track provided by John Scotto (`audio/bg.ogg`, with an `audio/bg.mp3` fallback). It is the only music in this build. Sound effects are synthesized in the browser (Web Audio API). This game does not use the Wadget soundtrack or the old battle tracks. M mutes music and sound effects.

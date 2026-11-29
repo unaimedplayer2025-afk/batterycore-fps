@@ -6,7 +6,7 @@ The courtyard has three waves, then a gate opens into a crystal cave (three more
 
 Falling off the map in either arena teleports you back to the nearest safe platform with a bit of damage (you cannot die from a fall). Courtyard and cave walls, floors, and skies use illustrations by sub7 (approved by John); the same HUD frame appears on the title, pause, and 'TO BE CONTINUED' screens only. Background music (provided by John) loops quietly under the sound effects, starting on the first click. M mutes both. See CREDITS.md.
 
-Pickups are parody crypto coins: **BORK** (health), **ETHE-REAL** (rockets), **SOUL** (battery cells), **XRIP** (armor), and a rare gold **BUTCOIN** (full refill and a short overcharge). They are original riffs, not the real logos.
+Pickups are parody crypto coins: **BORK** (health), **ETHE-REAL** (rockets), **SOUL** (lightning cells), **XRIP** (armor), and a rare gold **BUTCOIN** (full refill and a short overcharge). They are original riffs, not the real logos.
 
 **Play:** [https://unaimedplayer2025-afk.github.io/batterycore-fps/](https://unaimedplayer2025-afk.github.io/batterycore-fps/)
 
@@ -20,7 +20,7 @@ Pickups are parody crypto coins: **BORK** (health), **ETHE-REAL** (rockets), **S
 | Space | Jump |
 | 1 | Rocket launcher (starting weapon) |
 | 2 | Lightning sword |
-| 3 | Battery gun |
+| 3 | Lightning gun (hold fire) |
 | Jump + fire down | Rocket jump |
 | Esc | Pause |
 | M | Mute music and sound effects |

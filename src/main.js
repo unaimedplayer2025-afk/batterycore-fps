@@ -218,6 +218,7 @@ function die() {
   if (document.pointerLockElement) document.exitPointerLock?.();
   document.getElementById('deadSub').textContent =
     'WAVE ' + swarm.wave + '   KILLS ' + swarm.kills;
+  player.stopLightning();
   show('dead');
 }
 
@@ -227,6 +228,7 @@ function pause() {
   lockWanted = false;
   if (document.pointerLockElement) document.exitPointerLock?.();
   setPaused(true);
+  player.stopLightning();
   show('pause');
 }
 
@@ -322,6 +324,8 @@ function hud() {
   const maxA = player.currentMaxAmmo();
   document.getElementById('amVal').textContent = ammo < 0 ? '∞' : String(ammo);
   document.getElementById('amBar').querySelector('i').style.transform = `scaleX(${ammo < 0 ? 1 : ammo / maxA})`;
+  const amLbl = document.getElementById('amLbl');
+  if (amLbl) amLbl.textContent = player.weapon === 3 ? 'CELLS' : (player.weapon === 1 ? 'ROCKETS' : 'AMMO');
   document.getElementById('swBar').querySelector('i').style.transform = `scaleX(${swarm.meter / 100})`;
   document.getElementById('swBar').classList.toggle('hot', swarm.meter >= 70);
   document.getElementById('wvLbl').textContent = (world.arenaName === 'cave' ? 'CAVE ' : '') +
@@ -417,6 +421,18 @@ window.__dbg = {
   pause() { pause(); },
   setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.onGround = true; player.airTime = 0; player.fallCool = 0; },
   setWeapon(n) { player.setWeapon(n); },
+  lgTrace() {
+    const origin = player.cam.position.clone();
+    const dir = new THREE.Vector3();
+    player.cam.getWorldDirection(dir);
+    const hitW = world.raycast(origin, dir, 19);
+    const hitB = swarm.boltHit(origin, dir, 19);
+    return {
+      yaw: player.yaw, pitch: player.pitch, eye: origin.toArray(), dir: dir.toArray(),
+      hitW: hitW ? { dist: +hitW.dist.toFixed(3), pt: hitW.point.toArray().map((n) => +n.toFixed(2)) } : null,
+      hitB: hitB ? { dist: +hitB.dist.toFixed(3), id: hitB.bot.id, hp: hitB.bot.hp, pos: [+hitB.bot.pos.x.toFixed(2), +hitB.bot.pos.y.toFixed(2), +hitB.bot.pos.z.toFixed(2)] } : null,
+    };
+  },
   god(on) { player.invuln = on === false ? 0 : 999; },
   hurt(n, force) { if (force) player.invuln = 0; return player.hurt(n ?? 20); },
   kill() { player.invuln = 0; player.hp = 1; return player.hurt(999); },

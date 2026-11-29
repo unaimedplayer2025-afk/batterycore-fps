@@ -632,6 +632,7 @@ export class Swarm {
   }
 
   boltHit(origin, dir, range) {
+    // Short vertical capsule around the low-slung body so a chest-height aim still connects.
     let best = range, bot = null, point = null;
     for (const b of this.bots) {
       if (!b.alive) continue;
@@ -639,7 +640,11 @@ export class Swarm {
       const proj = to.dot(dir);
       if (proj < 0 || proj > range) continue;
       const closest = origin.clone().addScaledVector(dir, proj);
-      if (closest.distanceTo(b.pos) < b.radius + 0.12 && proj < best) {
+      const dxz = Math.hypot(closest.x - b.pos.x, closest.z - b.pos.z);
+      const dy = closest.y - b.pos.y;
+      const rad = b.radius + 0.2;
+      const halfH = 0.55 * b.scale;
+      if (dxz < rad && dy > -0.2 && dy < halfH + 0.45 && proj < best) {
         best = proj; bot = b; point = closest;
       }
     }

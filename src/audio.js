@@ -14,6 +14,7 @@ let musicSrc = null;
 let muted = false;
 let started = false;
 let pausedQuiet = false;
+let lg = null;
 
 function ac() {
   if (!ctx) {
@@ -96,6 +97,7 @@ export function setMuted(m) {
   applyMusicGain();
   if (muted && musicEl) musicEl.pause();
   else playMusic();
+  if (muted) stopLightningLoop();
   updateMuteLabel();
 }
 
@@ -150,6 +152,74 @@ function noise(dur, vol, freq, q) {
   src.start();
 }
 
+
+function startLightningLoop() {
+  if (muted || lg) return;
+  const c = ac();
+  const n = Math.max(1, Math.floor(c.sampleRate * 0.35));
+  const buf = c.createBuffer(1, n, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const hp = c.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 900;
+  const bp = c.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 2600;
+  bp.Q.value = 0.85;
+  const g = c.createGain();
+  g.gain.value = 0;
+  src.connect(hp); hp.connect(bp); bp.connect(g);
+
+  const o1 = c.createOscillator();
+  o1.type = 'sawtooth';
+  o1.frequency.value = 68;
+  const g1 = c.createGain();
+  g1.gain.value = 0.07;
+  o1.connect(g1); g1.connect(g);
+
+  const o2 = c.createOscillator();
+  o2.type = 'square';
+  o2.frequency.value = 1900;
+  const bp2 = c.createBiquadFilter();
+  bp2.type = 'bandpass';
+  bp2.frequency.value = 2100;
+  bp2.Q.value = 3.5;
+  const g2 = c.createGain();
+  g2.gain.value = 0.035;
+  o2.connect(bp2); bp2.connect(g2); g2.connect(g);
+
+  const lfo = c.createOscillator();
+  lfo.type = 'square';
+  lfo.frequency.value = 17;
+  const lfoG = c.createGain();
+  lfoG.gain.value = 500;
+  lfo.connect(lfoG);
+  lfoG.connect(bp.frequency);
+
+  g.connect(sfxGain);
+  const now = c.currentTime;
+  g.gain.setTargetAtTime(0.22, now, 0.035);
+  src.start(); o1.start(); o2.start(); lfo.start();
+  lg = { src, o1, o2, lfo, g };
+}
+
+function stopLightningLoop() {
+  if (!lg) return;
+  const nodes = lg;
+  lg = null;
+  const t = ctx ? ctx.currentTime : 0;
+  try { nodes.g.gain.setTargetAtTime(0.0001, t, 0.03); } catch (_) {}
+  setTimeout(() => {
+    for (const k of ['src', 'o1', 'o2', 'lfo']) {
+      try { nodes[k].stop(); } catch (_) {}
+    }
+  }, 140);
+}
+
 export const sfx = {
   slash() { noise(0.14, 0.4, 1800, 0.6); tone(220, 0.12, 'sawtooth', 0.12, 60); },
   lunge() { noise(0.22, 0.5, 900, 0.5); tone(140, 0.2, 'sawtooth', 0.18, 40); tone(880, 0.08, 'square', 0.08, 200); },
@@ -181,6 +251,8 @@ export const sfx = {
     tone(180, 0.16, 'sawtooth', 0.12, 50);
   },
   ammo() { tone(300, 0.07, 'square', 0.1, 500); tone(620, 0.1, 'square', 0.1, 980); tone(900, 0.08, 'square', 0.08, 1400); },
+  lgStart() { startLightningLoop(); },
+  lgStop() { stopLightningLoop(); },
   gate() { tone(80, 0.5, 'sine', 0.18, 40); tone(180, 0.35, 'triangle', 0.1, 60); noise(0.4, 0.25, 200, 0.4); },
   coin() { tone(520, 0.08, 'square', 0.12, 800); tone(780, 0.1, 'square', 0.12, 1100); tone(1040, 0.16, 'square', 0.1, 1400); },
 };

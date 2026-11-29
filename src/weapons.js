@@ -82,7 +82,7 @@ function addBatteryCell(group, pos, size) {
 }
 
 export async function loadWeaponModels() {
-  const out = { launcher: null, rifle: null };
+  const out = { launcher: null };
   try {
     const gltf = await loadGLB('assets/models/launcher.glb');
     out.launcher = wrapLoaded(gltf.scene, 1, 'launcher');
@@ -99,13 +99,6 @@ export async function loadWeaponModels() {
     inner.add(rim2);
   } catch (e) {
     console.warn('launcher model failed, using procedural', e);
-  }
-  try {
-    const gltf = await loadGLB('assets/models/scifi_rifle.glb');
-    out.rifle = wrapLoaded(gltf.scene, 0.85, 'gun');
-    addBatteryCell(out.rifle.children[0].children[0], [0.0, 0.12, 0.08], [0.14, 0.08, 0.08]);
-  } catch (e) {
-    console.warn('rifle model failed, using procedural', e);
   }
   return out;
 }
@@ -227,6 +220,70 @@ export function makeProceduralLauncher() {
   stock.position.set(0, 0.0, 0.42);
 
   g.add(barrel, muzzle, bore, body, tube, mag, cellMesh, grip, stock);
+  return g;
+}
+
+
+export function makeLightningGun() {
+  // Original viewmodel: steel like the launcher, a forward fork, glowing coil, cyan cell.
+  const g = new THREE.Group();
+  const dark = makeToonMaterial({ color: 0x6a6a74 });
+  const mid = makeToonMaterial({ color: 0xc8c8d0 });
+  const lite = makeToonMaterial({ color: 0xf2f2f0 });
+  const cell = glowMat(0x5ad8ff);
+  const hot = glowMat(0xc8f4ff);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.11, 0.32), mid);
+  body.position.z = 0.12;
+  addHullOutline(body, 0.018);
+
+  // Short housing that stops before the coil so the fork reads in first person
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.16, 12), dark);
+  housing.rotation.x = Math.PI / 2;
+  housing.position.z = -0.10;
+  addHullOutline(housing, 0.016);
+
+  // Two long tines, stacked vertically like a tuning fork
+  for (const sy of [-1, 1]) {
+    const prong = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.038, 0.42), lite);
+    prong.position.set(0, sy * 0.095, -0.44);
+    prong.rotation.x = sy * 0.1;
+    addHullOutline(prong, 0.01);
+    g.add(prong);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.38), hot);
+    edge.position.set(0, sy * 0.082, -0.44);
+    g.add(edge);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), hot);
+    tip.position.set(0, sy * 0.14, -0.66);
+    g.add(tip);
+  }
+
+  const coil = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.011, 6, 16), i % 2 ? hot : cell);
+    ring.position.z = -0.22 - i * 0.028;
+    coil.add(ring);
+  }
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 8), hot);
+  core.rotation.x = Math.PI / 2;
+  core.position.z = -0.30;
+  coil.add(core);
+  g.add(coil);
+  g.userData.coil = coil;
+
+  const cellMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.16), cell);
+  cellMesh.position.set(0.12, 0.02, 0.12);
+  addHullOutline(cellMesh, 0.01);
+
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.16, 8), dark);
+  grip.position.set(0, -0.16, 0.20);
+  grip.rotation.x = 0.4;
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.16), dark);
+  stock.position.set(0, 0.0, 0.34);
+  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.1), mid);
+  mag.position.set(0, -0.12, 0.04);
+
+  g.add(body, housing, cellMesh, grip, stock, mag);
   return g;
 }
 
