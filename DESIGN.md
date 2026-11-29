@@ -49,7 +49,7 @@ After the harbor, the swarm merges in a comic-style transition. Fire sweeps to r
 
 ## Audio
 
-No music in this build. Punchy synthesized weapon and impact sounds, muted with M. Never the Wadget soundtrack.
+Background music is a single track provided by John, looped quietly under the SFX (about a quarter of the SFX level). Punchy synthesized weapon and impact sounds sit on top. M mutes music and SFX. The pause menu ducks the music but leaves it playing. Never the Wadget soundtrack, and never the old battle tracks.
 
 ## What this will not be
 

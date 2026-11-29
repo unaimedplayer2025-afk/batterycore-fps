@@ -4,7 +4,7 @@ import { World } from './world.js';
 import { Player } from './player.js';
 import { Swarm } from './bots.js';
 import { FX } from './fx.js';
-import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted } from './audio.js';
+import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js';
 import { loadWeaponModels } from './weapons.js';
 
 const params = new URLSearchParams(location.search);
@@ -225,12 +225,14 @@ function pause() {
   mode = 'pause';
   lockWanted = false;
   if (document.pointerLockElement) document.exitPointerLock?.();
+  setPaused(true);
   show('pause');
 }
 
 function resume() {
   if (mode !== 'pause') return;
   startAudio();
+  setPaused(false);
   mode = 'play';
   show(null);
   lockWanted = true;
@@ -397,7 +399,7 @@ window.__dbg = {
   snapshot() {
     return {
       mode, frames, fps, time, quality,
-      music: false, muted: isMuted(),
+      music: musicPlaying(), muted: isMuted(),
       swarm: swarm.meter, wave: swarm.wave, wavesMax: swarm.wavesMax,
       kills: swarm.kills, remain: swarm.remaining(),
       arena: world.arenaName, phase, objective, gateOpen: !!(world.gate && world.gate.open),

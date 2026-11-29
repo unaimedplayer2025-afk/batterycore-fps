@@ -19,7 +19,7 @@ Viewmodels:
 - Battery gun — [Scifi Assault Rifle](https://poly.pizza/m/JqdHbURERk) by Quaternius, CC0 1.0, restyled the same way.
 
 
-There is no music in this build. Sound effects are synthesized in the browser (Web Audio API). This game does not use the Wadget soundtrack. M mutes the sound effects.
+Background music is a track provided by John Scotto (`audio/bg.ogg`, with an `audio/bg.mp3` fallback). It is the only music in this build. Sound effects are synthesized in the browser (Web Audio API). This game does not use the Wadget soundtrack or the old battle tracks. M mutes music and sound effects.
 
 ## Style reference
 

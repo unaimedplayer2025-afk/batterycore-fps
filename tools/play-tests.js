@@ -55,11 +55,22 @@ async function withPage(fn) {
     else fail('start', JSON.stringify({ mode: s.mode, p: s.p }));
     await snap(page, '02-courtyard');
 
-    // no music; M mutes SFX
+    // M mutes music + SFX; music starts on the first click
     await sleep(200);
     const muteLbl = await page.evaluate(() => document.getElementById('mute')?.textContent || '');
     if (muteLbl.includes('SOUND')) pass('sound-label', muteLbl);
     else fail('sound-label', muteLbl);
+    s = await st(page);
+    if (s.music && !s.muted) pass('music-playing');
+    else fail('music-playing', JSON.stringify({ music: s.music, muted: s.muted }));
+    await page.keyboard.press('KeyM');
+    await sleep(80);
+    s = await st(page);
+    const mutedLbl = await page.evaluate(() => document.getElementById('mute')?.textContent || '');
+    if (s.muted && !s.music && mutedLbl.includes('OFF')) pass('mute-all', mutedLbl);
+    else fail('mute-all', JSON.stringify({ muted: s.muted, music: s.music, mutedLbl }));
+    await page.keyboard.press('KeyM');
+    await sleep(80);
 
     // movement
     const x0 = s.p.x, z0 = s.p.z;

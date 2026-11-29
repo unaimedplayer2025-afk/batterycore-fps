@@ -1,10 +1,19 @@
-// Synthesized SFX only. No music, and never the Wadget soundtrack.
+// Synthesized SFX, plus John's looping background track (the only music).
+// Never the Wadget soundtrack, and never the old battle tracks.
+
+const SFX_VOL = 0.55;
+const MUSIC_VOL = SFX_VOL * 0.25;      // keep SFX clearly on top
+const MUSIC_PAUSE_VOL = MUSIC_VOL * 0.35;
 
 let ctx = null;
 let master = null;
 let sfxGain = null;
+let musicGain = null;
+let musicEl = null;
+let musicSrc = null;
 let muted = false;
 let started = false;
+let pausedQuiet = false;
 
 function ac() {
   if (!ctx) {
@@ -13,8 +22,11 @@ function ac() {
     master.gain.value = 1;
     master.connect(ctx.destination);
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = 0.55;
+    sfxGain.gain.value = SFX_VOL;
     sfxGain.connect(master);
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0;
+    musicGain.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
@@ -29,22 +41,69 @@ export function initAudio() {
   updateMuteLabel();
 }
 
-// Resume the audio context on first input so SFX can play. No music.
+function pickMusicSrc() {
+  const probe = document.createElement('audio');
+  if (probe.canPlayType('audio/ogg; codecs="opus"') !== '' || probe.canPlayType('audio/ogg') !== '') {
+    return 'audio/bg.ogg';
+  }
+  return 'audio/bg.mp3';
+}
+
+function ensureMusic() {
+  if (musicEl) return;
+  const c = ac();
+  musicEl = new Audio(pickMusicSrc());
+  musicEl.loop = true;
+  musicEl.preload = 'auto';
+  musicEl.crossOrigin = 'anonymous';
+  musicSrc = c.createMediaElementSource(musicEl);
+  musicSrc.connect(musicGain);
+}
+
+function applyMusicGain() {
+  if (!musicGain || !ctx) return;
+  const v = muted ? 0 : (pausedQuiet ? MUSIC_PAUSE_VOL : MUSIC_VOL);
+  const t = ctx.currentTime;
+  musicGain.gain.cancelScheduledValues(t);
+  musicGain.gain.setTargetAtTime(v, t, 0.06);
+}
+
+function playMusic() {
+  if (!started || muted || !musicEl) return;
+  const p = musicEl.play();
+  if (p && p.catch) p.catch(() => {});
+}
+
+// Resume the audio context on first input and start the loop. Autoplay requires this click.
 export function startAudio() {
   started = true;
   ac();
+  ensureMusic();
+  applyMusicGain();
+  playMusic();
+}
+
+// While the pause menu is open, keep the track going at a lower level.
+export function setPaused(p) {
+  pausedQuiet = !!p;
+  applyMusicGain();
 }
 
 export function setMuted(m) {
   muted = !!m;
   try { localStorage.setItem('bc_mute', muted ? '1' : '0'); } catch (_) {}
   if (master) master.gain.value = muted ? 0 : 1;
+  applyMusicGain();
+  if (muted && musicEl) musicEl.pause();
+  else playMusic();
   updateMuteLabel();
 }
 
 export function toggleMute() { setMuted(!muted); }
 
-export function musicPlaying() { return false; }
+export function musicPlaying() {
+  return !!(started && !muted && musicEl && !musicEl.paused);
+}
 
 function updateMuteLabel() {
   const el = document.getElementById('mute');

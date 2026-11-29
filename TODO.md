@@ -10,7 +10,7 @@
 - [x] Lightning sword (slash + charged lunge) and battery gun (rapid blue bolts, ink impacts)
 - [x] Spider bot waves with procedural legs, ink-death bursts, SWARM meter and warning (no dragon)
 - [x] Comic HUD, title / pause / death / restart
-- [x] Synthesized SFX, M mutes sound (no music, no Wadget)
+- [x] Synthesized SFX plus John's looping background track (low volume). M mutes both. No Wadget, no old battle tracks.
 - [x] Auto quality scaling, ~60fps target
 - [x] Playwright pass on the live URL, screenshots in shots/
 - [x] Publish to GitHub Pages at /batterycore-fps/
