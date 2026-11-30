@@ -225,8 +225,22 @@ function stopLightningLoop() {
 }
 
 export const sfx = {
-  slash() { noise(0.14, 0.4, 1800, 0.6); tone(220, 0.12, 'sawtooth', 0.12, 60); },
-  lunge() { noise(0.22, 0.5, 900, 0.5); tone(140, 0.2, 'sawtooth', 0.18, 40); tone(880, 0.08, 'square', 0.08, 200); },
+  whoosh() { noise(0.10, 0.20, 1800, 0.8); tone(200, 0.07, 'sine', 0.05, 90); },
+  thwack() {
+    noise(0.08, 0.55, 550, 0.7);
+    noise(0.045, 0.32, 2600, 1.5);
+    tone(95, 0.10, 'square', 0.20, 65);
+    tone(310, 0.055, 'triangle', 0.10, 150);
+  },
+  homer() {
+    noise(0.16, 0.62, 260, 0.42);
+    noise(0.08, 0.38, 1600, 0.9);
+    tone(62, 0.20, 'sawtooth', 0.24, 36);
+    tone(170, 0.12, 'square', 0.14, 50);
+    tone(880, 0.05, 'triangle', 0.08, 380);
+  },
+  slash() { this.whoosh(); },
+  lunge() { this.homer(); },
   shoot() { tone(920, 0.06, 'square', 0.1, 180); noise(0.04, 0.18, 3000, 1.2); },
   impact() { noise(0.1, 0.28, 700, 0.5); },
   ink() { noise(0.16, 0.35, 400, 0.4); tone(90, 0.15, 'triangle', 0.1, 30); },

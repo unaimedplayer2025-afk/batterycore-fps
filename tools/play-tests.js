@@ -111,24 +111,25 @@ async function withPage(fn) {
     await snap(page, '04-jumppad');
     await sleep(800);
 
-    // sword slash (key 2)
+    // spiked bat swing (key 2)
     await page.evaluate(() => { __dbg.setPos(0, 0, 4); __dbg.setWeapon(2); });
     await sleep(80);
     await page.mouse.down();
     await sleep(60);
     await page.mouse.up();
-    await sleep(120);
-    await snap(page, '05-sword');
-    await snap(page, '18-sword');
-    pass('sword-slash', 'fired');
+    await sleep(120); // mid-arc (~140ms into a 0.35s swing)
+    await snap(page, '05-bat');
+    await snap(page, '18-bat');
+    await snap(page, '56-bat-swing');
+    pass('bat-swing', 'fired');
 
-    // charged lunge
+    // charged home-run
     await page.mouse.down();
     await sleep(700);
     await page.mouse.up();
-    await sleep(150);
-    await snap(page, '06-lunge');
-    pass('sword-lunge', 'held');
+    await sleep(160);
+    await snap(page, '06-homerun');
+    pass('bat-homerun', 'held');
 
     // lightning gun (key 3, hold fire, drains cells)
     await page.keyboard.press('Digit3');
@@ -191,7 +192,7 @@ async function withPage(fn) {
     while (Date.now() < tEnd) {
       s = await st(page);
       if (s.kills > kills0) break;
-      // find nearest bot, look and walk toward it, slash
+      // find nearest bot, look and walk toward it, swing
       if (s.bots.length) {
         const p = s.p;
         let best = s.bots[0], bd = 1e9;

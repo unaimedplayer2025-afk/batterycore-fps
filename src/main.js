@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { ComicComposer, lightU } from './comic.js?v=finale';
-import { World } from './world.js?v=finale';
-import { Player } from './player.js?v=finale';
-import { Swarm } from './bots.js?v=finale';
-import { FX } from './fx.js?v=finale';
-import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js?v=finale';
-import { loadWeaponModels } from './weapons.js?v=finale';
-import { loadArtTextures } from './art.js?v=finale';
-import { DragonBoss } from './boss.js?v=finale';
+import { ComicComposer, lightU } from './comic.js?v=inkbat';
+import { World } from './world.js?v=inkbat';
+import { Player } from './player.js?v=inkbat';
+import { Swarm } from './bots.js?v=inkbat';
+import { FX } from './fx.js?v=inkbat';
+import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js?v=inkbat';
+import { loadWeaponModels } from './weapons.js?v=inkbat';
+import { loadArtTextures } from './art.js?v=inkbat';
+import { DragonBoss } from './boss.js?v=inkbat';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('q') === 'low';
@@ -631,6 +631,17 @@ window.__dbg = {
   pause() { pause(); },
   setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.onGround = true; player.airTime = 0; player.fallCool = 0; },
   setWeapon(n) { player.setWeapon(n); },
+  batPose(x, y, z, rx, ry, rz, s) {
+    const rest = player._rest.bat;
+    rest.pos.set(x, y, z);
+    rest.rot.set(rx, ry, rz);
+    if (s) player.vm.bat.scale.setScalar(s);
+    player.slashT = 0;
+    player.charging = false;
+    player.vm.bat.position.copy(rest.pos);
+    player.vm.bat.rotation.copy(rest.rot);
+  },
+
   lgTrace() {
     const origin = player.cam.position.clone();
     const dir = new THREE.Vector3();

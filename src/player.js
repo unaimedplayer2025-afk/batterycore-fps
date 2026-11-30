@@ -1,8 +1,8 @@
 // Quake-style movement, mouse look, weapons, viewmodels.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js?v=finale';
-import { sfx } from './audio.js?v=finale';
-import { makeLightningSword, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js?v=finale';
+import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js?v=inkbat';
+import { sfx } from './audio.js?v=inkbat';
+import { makeSpikedBat, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js?v=inkbat';
 
 const Q = {
   gravity: 26,
@@ -47,7 +47,7 @@ export class Player {
     this.maxRockets = 25;
     this.cells = 80;
     this.maxCells = 80;
-    this.weapon = 1; // 1 rocket, 2 sword, 3 lightning
+    this.weapon = 1; // 1 rocket, 2 spiked bat, 3 lightning
     this.dead = false;
     this.frozen = false;
     this.invuln = 0;
@@ -63,7 +63,7 @@ export class Player {
     this.slashCool = 0;
     this.charging = false;
     this.charge = 0;
-    this.lungeT = 0;
+    this.hitStop = 0;
     this.fireCool = 0;
     this.muzzle = 0;
     this.kick = 0;
@@ -104,7 +104,10 @@ export class Player {
     this.dead = false;
     this.frozen = false;
     this.invuln = 0.6;
-    this.slashT = this.slashCool = this.charge = this.lungeT = this.fireCool = 0;
+    this.slashT = this.slashCool = this.charge = this.hitStop = this.fireCool = 0;
+    this._batHitAt = -1;
+    this._batHeavy = false;
+    this._batHeld = 0;
     this.charging = false;
     this.mouseDown = false;
     this.bolts.length = 0;
@@ -115,16 +118,16 @@ export class Player {
   }
 
   _buildViewmodels() {
-    this.vm = { rocket: new THREE.Group(), sword: new THREE.Group(), gun: new THREE.Group() };
+    this.vm = { rocket: new THREE.Group(), bat: new THREE.Group(), gun: new THREE.Group() };
     this._flash = {};
     this._mountVM('rocket', makeProceduralLauncher(), new THREE.Vector3(0.42, -0.22, -0.55), new THREE.Euler(0.12, 0.18, 0.06), 0.58);
     this._addFlash('rocket', new THREE.Vector3(0, 0.04, -0.52), 0.11);
-    this._mountVM('sword', makeLightningSword(), new THREE.Vector3(0.30, -0.24, -0.52), new THREE.Euler(0.35, 0.08, -0.18), 0.72);
+    this._mountVM('bat', makeSpikedBat(), new THREE.Vector3(0.36, -0.24, -0.54), new THREE.Euler(-0.50, 0.90, 0.42), 1.06);
     this._mountVM('gun', makeLightningGun(), new THREE.Vector3(0.40, -0.20, -0.58), new THREE.Euler(0.10, 0.16, 0.05), 0.85);
     this._addFlash('gun', new THREE.Vector3(0, 0.0, -0.56), 0.09);
     this.vm.gun.userData.coil = this.vm.gun.children[0] && this.vm.gun.children[0].userData.coil;
     this._rest = {};
-    for (const k of ['rocket', 'sword', 'gun']) {
+    for (const k of ['rocket', 'bat', 'gun']) {
       this._rest[k] = { pos: this.vm[k].position.clone(), rot: this.vm[k].rotation.clone() };
     }
     this._showWeapon();
@@ -186,12 +189,12 @@ export class Player {
 
   _showWeapon() {
     this.vm.rocket.visible = this.weapon === 1;
-    this.vm.sword.visible = this.weapon === 2;
+    this.vm.bat.visible = this.weapon === 2;
     this.vm.gun.visible = this.weapon === 3;
     const el = document.getElementById('wepLbl');
     if (el) {
-      el.textContent = this.weapon === 1 ? 'ROCKET' : this.weapon === 2 ? 'SWORD' : 'LIGHTNING';
-      el.className = this.weapon === 2 ? 'sword' : this.weapon === 1 ? 'rocket' : 'lightning';
+      el.textContent = this.weapon === 1 ? 'ROCKET' : this.weapon === 2 ? 'BAT' : 'LIGHTNING';
+      el.className = this.weapon === 2 ? 'bat' : this.weapon === 1 ? 'rocket' : 'lightning';
     }
   }
 
@@ -252,6 +255,15 @@ export class Player {
       this.mouseDown = false;
       this.wishJump = false;
       this.stopLightning();
+      this._syncCam();
+      this._animateVM(dt, 0);
+      this._updateBolts(dt);
+      this._updateRockets(dt);
+      return;
+    }
+
+    if (this.hitStop > 0) {
+      this.hitStop = Math.max(0, this.hitStop - dt);
       this._syncCam();
       this._animateVM(dt, 0);
       this._updateBolts(dt);
@@ -326,16 +338,10 @@ export class Player {
       this._toast('BUTCOIN!  FULL REFILL', '#f5d76e');
     }
 
-    // weapons: 1 rocket, 2 sword, 3 lightning
+    // weapons: 1 rocket, 2 spiked bat, 3 lightning
     if (this.weapon === 1) this._rocket(dt);
-    else if (this.weapon === 2) this._sword(dt);
+    else if (this.weapon === 2) this._bat(dt);
     else this._gun(dt);
-
-    if (this.lungeT > 0) {
-      this.lungeT -= dt;
-      this.vel.x += this._fwd.x * 28 * dt;
-      this.vel.z += this._fwd.z * 28 * dt;
-    }
 
     this._updateBolts(dt);
     this._updateRockets(dt);
@@ -552,43 +558,61 @@ export class Player {
     return true;
   }
 
-  _sword(dt) {
+  _bat(dt) {
     const ch = document.getElementById('charge');
-    if (this.mouseDown && this.slashCool <= 0 && this.slashT <= 0) {
-      this.charging = true;
-      this.charge = Math.min(1, this.charge + dt / 0.55);
-      if (ch) {
+    if (this.slashT > 0) {
+      this.slashT -= dt;
+      if (this._batHitAt >= 0 && this.slashT <= this._batHitAt) {
+        this._batHitAt = -1;
+        const heavy = this._batHeavy;
+        this._meleeHit(heavy ? 3.6 : 2.9, heavy ? 68 : 36, heavy ? 1.7 : 1.35, heavy);
+      }
+      if (ch) ch.classList.remove('on');
+      return;
+    }
+    if (this.mouseDown && this.slashCool <= 0) {
+      if (!this.charging) {
+        this.charging = true;
+        this.charge = 0;
+        this._batHeld = 0;
+      }
+      this._batHeld += dt;
+      // wind-up starts immediately; charge meter only after a short hold
+      this.charge = Math.min(1, Math.max(0, (this._batHeld - 0.16) / 0.42));
+      if (this.charge > 0 && ch) {
         ch.classList.add('on');
         ch.querySelector('i').style.width = (this.charge * 100) + '%';
       }
     } else if (this.charging && !this.mouseDown) {
       if (ch) ch.classList.remove('on');
-      if (this.charge >= 0.85) this._doLunge();
-      else this._doSlash();
+      if (this.charge >= 0.75) this._doHomeRun();
+      else this._doSwing();
       this.charging = false;
       this.charge = 0;
+      this._batHeld = 0;
     } else if (!this.mouseDown) {
       if (ch) ch.classList.remove('on');
     }
-    if (this.slashT > 0) this.slashT -= dt;
   }
 
-  _doSlash() {
-    this.slashT = 0.22;
-    this.slashCool = 0.28;
-    sfx.slash();
-    this.fx?.inkArc(this.cam, 1);
-    this._meleeHit(2.6, 26, 1.15, false);
+  _doSwing() {
+    this.slashT = 0.35;
+    this.slashCool = 0.38;
+    this._batHeavy = false;
+    this._batHitAt = 0.35 - 0.14; // impact ~140ms in
+    sfx.whoosh();
+    this.fx?.inkArc(this.cam, 1.05);
   }
 
-  _doLunge() {
-    this.slashT = 0.32;
-    this.slashCool = 0.55;
-    this.lungeT = 0.18;
-    this.fovPunch = 6;
-    sfx.lunge();
+  _doHomeRun() {
+    this.slashT = 0.42;
+    this.slashCool = 0.58;
+    this._batHeavy = true;
+    this._batHitAt = 0.42 - 0.16;
+    this.fovPunch = 5;
+    this.shake = Math.max(this.shake, 0.22);
+    sfx.whoosh();
     this.fx?.inkArc(this.cam, 1.7);
-    this._meleeHit(3.4, 48, 1.5, true);
   }
 
   _meleeHit(range, dmg, radius, heavy) {
@@ -596,11 +620,25 @@ export class Player {
     const dir = new THREE.Vector3();
     this.cam.getWorldDirection(dir);
     const hits = this._botsHit ? this._botsHit(origin, dir, range, radius) : [];
+    if (!hits.length) return;
+    const launch = dir.clone();
+    launch.y = Math.max(launch.y, heavy ? 0.62 : 0.28);
+    launch.normalize();
     for (const b of hits) {
-      b.hurt(dmg, dir, heavy ? 8 : 4);
-      this.fx?.inkBurst(b.position, 0xffffff, heavy ? 18 : 10);
-      sfx.ink();
+      b.hurt(dmg, launch, heavy ? 16 : 6.5);
+      this.fx?.inkBurst(b.position, 0xffffff, heavy ? 22 : 12);
       this._flashCross();
+    }
+    this.hitStop = heavy ? 0.07 : 0.05;
+    this.shake = Math.max(this.shake, heavy ? 0.58 : 0.34);
+    if (this.fx) this.fx.shake = Math.max(this.fx.shake || 0, heavy ? 0.7 : 0.4);
+    if (heavy) sfx.homer();
+    else sfx.thwack();
+    const flash = document.getElementById('flash');
+    if (flash) {
+      flash.style.opacity = heavy ? '0.28' : '0.16';
+      clearTimeout(this._batFlash);
+      this._batFlash = setTimeout(() => { flash.style.opacity = '0'; }, 45);
     }
   }
 
@@ -737,25 +775,37 @@ export class Player {
     const bobY = Math.abs(Math.sin(this.bob * 2)) * 0.026;
     const move = this.onGround ? Math.min(1, spd / 8) : 0;
 
-    if (this.vm.sword.visible) {
-      const p = this._rest.sword.pos, r = this._rest.sword.rot;
+    if (this.vm.bat.visible) {
+      const p = this._rest.bat.pos, r = this._rest.bat.rot;
       let rx = r.x, ry = r.y, rz = r.z, px = p.x, py = p.y, pz = p.z;
       px += bobX * move; py += bobY * move + this.landDip * 0.4;
       if (this.slashT > 0) {
-        const t0 = 1 - this.slashT / (this.lungeT > 0 || this.charge >= 0.85 ? 0.32 : 0.22);
-        const swing = Math.sin(Math.min(1, t0) * Math.PI);
-        rz = r.z - swing * 1.6;
-        rx = r.x - swing * 0.8;
-        py += swing * 0.15;
-        px -= swing * 0.1;
+        const dur = this._batHeavy ? 0.42 : 0.35;
+        const t0 = 1 - this.slashT / dur;
+        let arc;
+        if (t0 < 0.20) arc = -0.10 + (t0 / 0.20) * 0.10;
+        else if (t0 < 0.50) arc = (t0 - 0.20) / 0.30;
+        else arc = 1 + (t0 - 0.50) / 0.50 * 0.20;
+        const heavy = this._batHeavy ? 1.12 : 1;
+        rz = r.z + arc * 1.55 * heavy;
+        rx = r.x - arc * 0.40;
+        ry = r.y - arc * 0.18;
+        py += 0.05 + arc * 0.16;
+        px -= arc * 0.20;
+        pz += 0.02;
       } else if (this.charging) {
-        rz = r.z + 0.4;
-        rx = r.x + 0.3;
-        py -= 0.08 * this.charge;
-        pz += 0.08 * this.charge;
+        const held = Math.min(1, (this._batHeld || 0) / 0.16);
+        const chg = this.charge;
+        // Pull back over the right shoulder
+        rz = r.z - 0.85 * held - 0.45 * chg;
+        rx = r.x + 0.25 * held + 0.20 * chg;
+        ry = r.y + 0.10 * chg;
+        py += 0.10 * held + 0.04 * chg;
+        px += 0.12 * held;
+        pz += 0.10 * held + 0.04 * chg;
       }
-      this.vm.sword.position.set(px, py, pz);
-      this.vm.sword.rotation.set(rx, ry, rz);
+      this.vm.bat.position.set(px, py, pz);
+      this.vm.bat.rotation.set(rx, ry, rz);
     }
     if (this.vm.gun.visible) {
       const p = this._rest.gun.pos, r = this._rest.gun.rot;

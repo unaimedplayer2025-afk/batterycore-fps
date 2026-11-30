@@ -18,10 +18,10 @@ Pickups are parody crypto coins: **BORK** (health), **ETHE-REAL** (rockets), **S
 | --- | --- |
 | W A S D | Move |
 | Mouse | Look |
-| Left mouse | Fire (tap the sword to slash, hold to charge a lunge) |
+| Left mouse | Fire (tap the bat to swing, hold to charge a home-run) |
 | Space | Jump |
 | 1 | Rocket launcher (starting weapon) |
-| 2 | Lightning sword |
+| 2 | Spiked baseball bat |
 | 3 | Lightning gun (hold fire) |
 | Jump + fire down | Rocket jump |
 | Esc | Pause |

@@ -18,7 +18,7 @@ The title screen painting is by John Scotto (`assets/art/title.webp`, JPEG fallb
 
 Environment art (castle stone, wet cobblestone, crystal cave walls, storm and cave-ceiling panoramas, HUD menu frame, spider-bot concept sheet, and the harbor spider-dragon reference) — illustrations by sub7, approved by John Scotto. Compressed copies live in `assets/art/` (runtime) and `assets/ref/` (reference only). The in-game dragon is an original low-poly toon mesh based on that sheet, not a copy of the painting.
 
-Banners, ink blot decals, paper grain, the lightning sword, lightning gun, rockets, parody coins, and the in-game spider-bot meshes are generated at runtime. The bot meshes follow sub7's concept sheet (gunmetal body, two red eyes, blue core, segmented legs).
+Banners, ink blot decals, paper grain, the spiked baseball bat, lightning gun, rockets, parody coins, and the in-game spider-bot meshes are generated at runtime. The bot meshes follow sub7's concept sheet (gunmetal body, two red eyes, blue core, segmented legs).
 
 Viewmodels:
 - Rocket launcher — [Rocket Launcher](https://poly.pizza/m/GCqUvqleqN) by [Quaternius](https://quaternius.com/), CC0 1.0, restyled with BatteryCore toon materials and a blue cell.

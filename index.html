@@ -42,7 +42,7 @@
   #swBar.hot{box-shadow:0 0 0 2px #e10600,0 0 16px #e10600}
   #wvLbl{color:#f2f2f0;margin-top:8px;font-size:13px}
   #wepLbl{margin-bottom:8px;font-size:16px;letter-spacing:.2em;color:#1ea0ff;text-shadow:0 0 8px #003}
-  #wepLbl.sword{color:#f2f2f0}
+  #wepLbl.bat{color:#f2f2f0}
   #wepLbl.rocket{color:#1ea0ff}
   #wepLbl.lightning{color:#5ad8ff}
 
@@ -83,7 +83,7 @@
   .screen.framed::after{
     content:"";
     position:absolute;inset:0;
-    background:url("./assets/art/hud_frame.webp?v=finale") center / 100% 100% no-repeat;
+    background:url("./assets/art/hud_frame.webp?v=inkbat") center / 100% 100% no-repeat;
     pointer-events:none;
     z-index:1;
   }
@@ -113,8 +113,8 @@
   }
   #title .title-bg{
     position:absolute;inset:0;
-    background:#000 url("./assets/art/title-blur.jpg?v=finale") center / cover no-repeat;
-    background-image:image-set(url("./assets/art/title-blur.webp?v=finale") type("image/webp"), url("./assets/art/title-blur.jpg?v=finale") type("image/jpeg"));
+    background:#000 url("./assets/art/title-blur.jpg?v=inkbat") center / cover no-repeat;
+    background-image:image-set(url("./assets/art/title-blur.webp?v=inkbat") type("image/webp"), url("./assets/art/title-blur.jpg?v=inkbat") type("image/jpeg"));
     background-size:cover;
     background-position:center;
     z-index:0;
@@ -189,7 +189,7 @@
     color:#ddd;padding:14px 20px;background:#0a0a0a;border:3px solid #f2f2f0;max-width:520px}
   .credits b{color:#1ea0ff;display:inline-block;min-width:132px}
 </style>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js?v=finale", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js?v=inkbat", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body class="menu">
 <canvas id="c"></canvas>
@@ -226,8 +226,8 @@
 <div class="screen splash" id="title">
   <div class="title-bg" aria-hidden="true"></div>
   <picture class="title-picture">
-    <source srcset="./assets/art/title.webp?v=finale" type="image/webp">
-    <img class="title-art" src="./assets/art/title.jpg?v=finale" alt="BATTERYCORE FPS — Stop the Swarm">
+    <source srcset="./assets/art/title.webp?v=inkbat" type="image/webp">
+    <img class="title-art" src="./assets/art/title.jpg?v=inkbat" alt="BATTERYCORE FPS — Stop the Swarm">
   </picture>
   <div class="press title-start">CLICK TO START</div>
 </div>
@@ -265,6 +265,6 @@
 </div>
 <div id="mute">M SOUND ON</div>
 <div id="fps"></div>
-<script type="module" src="./src/main.js?v=finale"></script>
+<script type="module" src="./src/main.js?v=inkbat"></script>
 </body>
 </html>

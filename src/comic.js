@@ -77,7 +77,8 @@ void main() {
 }`;
 
 const OUTLINE_FRAG = /* glsl */`
-void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }`;
+uniform vec3 uColor;
+void main() { gl_FragColor = vec4(uColor, 1.0); }`;
 
 const POST_VERT = /* glsl */`
 varying vec2 vUv;
@@ -191,9 +192,12 @@ export function makeToonMaterial({ color = 0x888888, emissive = 0x000000, map = 
   return mat;
 }
 
-export function makeOutlineMaterial(thick = 0.03) {
+export function makeOutlineMaterial(thick = 0.03, color = 0x000000) {
   return new THREE.ShaderMaterial({
-    uniforms: { uThick: { value: thick } },
+    uniforms: {
+      uThick: { value: thick },
+      uColor: { value: new THREE.Color(color) },
+    },
     vertexShader: OUTLINE_VERT,
     fragmentShader: OUTLINE_FRAG,
     side: THREE.BackSide,
@@ -201,14 +205,123 @@ export function makeOutlineMaterial(thick = 0.03) {
   });
 }
 
-export function addHullOutline(mesh, thick = 0.035) {
+export function addHullOutline(mesh, thick = 0.035, color = 0x000000) {
   const geo = mesh.geometry;
   if (!geo) return null;
-  const ol = new THREE.Mesh(geo, makeOutlineMaterial(thick));
+  const ol = new THREE.Mesh(geo, makeOutlineMaterial(thick, color));
   ol.name = 'outline';
   ol.frustumCulled = false;
   mesh.add(ol);
   return ol;
+}
+
+// Dark ink metal with a strong cool rim / backlight so silhouettes read at night.
+export function makeRimToonMaterial({ color = 0x2a2a32, emissive = 0x000000, emissiveIntensity = 1, shade = 0.7, rim = 0.8 } = {}) {
+  const mat = makeToonMaterial({ color, emissive, emissiveIntensity, shade });
+  mat.uniforms.uRim = { value: rim };
+  mat.uniforms.uBack = { value: new THREE.Vector3(0.12, 0.48, -0.86).normalize() };
+  mat.fragmentShader = /* glsl */`
+uniform vec3 uColor;
+uniform vec3 uEmissive;
+uniform sampler2D uMap;
+uniform float uUseMap;
+uniform vec3 uDir;
+uniform float uAmbient;
+uniform float uLight;
+uniform float uFlash;
+uniform float uShade;
+uniform float uRim;
+uniform vec3 uBack;
+varying vec3 vN;
+varying vec3 vW;
+varying vec2 vUv;
+
+float bands(float ndl) {
+  if (ndl > 0.58) return 1.0;
+  if (ndl > 0.22) return 0.55;
+  return 0.28;
+}
+
+void main() {
+  vec3 n = normalize(vN);
+  vec3 albedo = uColor;
+  if (uUseMap > 0.5) albedo *= texture2D(uMap, vUv).rgb;
+  float redness = clamp((albedo.r - max(albedo.g, albedo.b)) * 3.5, 0.0, 1.0);
+  float blueness = clamp((albedo.b - max(albedo.r, albedo.g * 0.75)) * 3.5, 0.0, 1.0);
+  float keep = max(redness, blueness);
+  float luma = dot(albedo, vec3(0.3, 0.54, 0.16));
+  luma = pow(clamp(luma, 0.0, 1.0), 0.85);
+  vec3 base = mix(vec3(luma), albedo, keep);
+
+  float ndl = max(0.0, dot(n, normalize(uDir)));
+  float shade = uAmbient + uLight * bands(ndl);
+  shade += 0.16 * max(0.0, n.y * 0.5 + 0.5);
+  shade = mix(0.94, shade, uShade);
+  vec3 col = base * shade;
+  col += uEmissive;
+
+  vec3 viewDir = normalize(cameraPosition - vW);
+  float fres = pow(clamp(1.0 - max(0.0, dot(n, viewDir)), 0.0, 1.0), 2.0);
+  float backLit = pow(max(0.0, dot(n, normalize(uBack))), 1.15);
+  vec3 rimCol = vec3(0.78, 0.90, 1.0);
+  col += rimCol * uRim * (fres * 0.85 + backLit * 1.05);
+
+  col = mix(col, vec3(1.0) * (0.55 + 0.45 * luma), uFlash * 0.35);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+let _haloTex = null;
+export function haloTex() {
+  if (_haloTex) return _haloTex;
+  _haloTex = makeCanvasTexture(128, (ctx, s) => {
+    const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.22, 'rgba(255,255,255,0.85)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.28)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+  });
+  _haloTex.wrapS = _haloTex.wrapT = THREE.ClampToEdgeWrapping;
+  return _haloTex;
+}
+
+export function makeHaloSprite(color = 0x5ad8ff, scale = 2.2) {
+  const mat = new THREE.SpriteMaterial({
+    map: haloTex(),
+    color,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.95,
+    fog: false,
+  });
+  const spr = new THREE.Sprite(mat);
+  spr.scale.setScalar(scale);
+  spr.renderOrder = 5;
+  return spr;
+}
+
+export function cloudCardTex() {
+  return makeCanvasTexture(512, (ctx, s) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 18; i++) {
+      const x = Math.random() * s, y = 40 + Math.random() * (s - 80);
+      const rx = 60 + Math.random() * 140, ry = 28 + Math.random() * 60;
+      const g = 160 + (Math.random() * 80 | 0);
+      const grd = ctx.createRadialGradient(x, y, 4, x, y, rx);
+      grd.addColorStop(0, 'rgba(' + g + ',' + g + ',' + Math.min(255, g + 16) + ',0.85)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, Math.random() * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
 }
 
 export function makeCanvasTexture(size, draw, filter = THREE.LinearFilter) {

@@ -1,7 +1,7 @@
 // Low-poly toon spider-dragon, modeled after assets/ref/boss_spider_dragon.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline } from './comic.js?v=finale';
-import { sfx } from './audio.js?v=finale';
+import { makeToonMaterial, addHullOutline, makeRimToonMaterial, makeHaloSprite } from './comic.js?v=inkbat';
+import { sfx } from './audio.js?v=inkbat';
 
 const BODY_CORE_HP = 160;
 const HEAD_CORE_HP = 240;
@@ -15,17 +15,41 @@ function angDelta(from, to) {
   return d;
 }
 
+function ink(mesh, thick = 0.08) {
+  addHullOutline(mesh, thick, 0xffffff);
+}
+
+function makeCoreRig(radius, haloScale) {
+  const group = new THREE.Group();
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0x4ec8ff, toneMapped: false, fog: false });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), coreMat);
+  const hot = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 0.42, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })
+  );
+  const shell = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 1.45, 12, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0x7ad8ff, transparent: true, opacity: 0.38, depthWrite: false, fog: false, toneMapped: false,
+    })
+  );
+  const halo = makeHaloSprite(0x7ad8ff, haloScale);
+  halo.material.depthTest = false;
+  halo.renderOrder = 8;
+  group.add(mesh, hot, shell, halo);
+  return { group, mesh, hot, shell, halo, haloScale, radius };
+}
+
 function makeDragonMesh() {
   const root = new THREE.Group();
-  const metal = makeToonMaterial({ color: 0x2a2a32, shade: 0.7 });
-  const plate = makeToonMaterial({ color: 0x3a3a44, shade: 0.65 });
-  const dark = makeToonMaterial({ color: 0x1a1a20, shade: 0.7 });
-  const joint = makeToonMaterial({ color: 0x2c2c34, shade: 0.65 });
-  const eyeMat = makeToonMaterial({ color: 0x200000, emissive: 0xe10600, emissiveIntensity: 1.8 });
-  const eyeLit = new THREE.MeshBasicMaterial({ color: 0xff2a20 });
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0x1ea0ff, toneMapped: false });
+  const metal = makeRimToonMaterial({ color: 0x32323c, shade: 0.72, rim: 1.0 });
+  const plate = makeRimToonMaterial({ color: 0x42424c, shade: 0.7, rim: 0.85 });
+  const dark = makeRimToonMaterial({ color: 0x24242c, shade: 0.7, rim: 0.9 });
+  const joint = makeRimToonMaterial({ color: 0x3a3a44, shade: 0.7, rim: 0.6 });
+  const highlight = new THREE.MeshBasicMaterial({ color: 0xf4f4f0, fog: false });
   const coreDim = new THREE.MeshBasicMaterial({ color: 0x0a2030, toneMapped: false });
-  const rivet = makeToonMaterial({ color: 0x3a1010, emissive: 0x7a1010, emissiveIntensity: 0.6 });
+  const rivet = makeToonMaterial({ color: 0x3a1010, emissive: 0xc01414, emissiveIntensity: 1.1 });
+  const eyeLit = new THREE.MeshBasicMaterial({ color: 0xff2018, toneMapped: false, fog: false });
 
   const body = new THREE.Group();
   body.position.y = 1.45;
@@ -43,28 +67,32 @@ function makeDragonMesh() {
   for (const s of segs) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(s.sx, s.sy, s.sz), metal);
     box.position.set(0, s.y, s.z);
-    addHullOutline(box, 0.05);
+    ink(box, 0.11);
     body.add(box);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(s.sx * 0.85, 0.12, s.sz * 0.7), plate);
-    cap.position.set(0, s.y + s.sy * 0.42, s.z);
+    // White ink highlight band across the top of each plate
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(s.sx * 0.82, 0.08, s.sz * 0.62), highlight);
+    cap.position.set(0, s.y + s.sy * 0.48, s.z);
     body.add(cap);
-    // tiny red rivets along the flanks
+    const stroke = new THREE.Mesh(new THREE.BoxGeometry(s.sx * 0.55, 0.05, 0.07), highlight);
+    stroke.position.set(0, s.y + s.sy * 0.22, s.z + s.sz * 0.48);
+    body.add(stroke);
     for (const sx of [-1, 1]) {
       const r = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), rivet);
       r.position.set(sx * s.sx * 0.48, s.y + 0.1, s.z);
       body.add(r);
     }
   }
-  // belly orb with a red eye, as in the reference
   const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), plate);
   belly.position.set(0, -0.7, 0.85);
-  addHullOutline(belly, 0.04);
+  ink(belly, 0.07);
   body.add(belly);
-  const bellyEye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), eyeLit);
+  const bellyEye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), eyeLit);
   bellyEye.position.set(0, -0.7, 1.2);
   body.add(bellyEye);
+  const bellyHalo = makeHaloSprite(0xff2a20, 0.9);
+  bellyHalo.position.copy(bellyEye.position);
+  body.add(bellyHalo);
 
-  // Serpent neck
   const neck = new THREE.Group();
   neck.position.set(0, 0.55, 1.7);
   body.add(neck);
@@ -75,10 +103,14 @@ function makeDragonMesh() {
       new THREE.BoxGeometry(0.7 - i * 0.04, 0.55 - i * 0.02, 0.7),
       metal
     );
-    addHullOutline(box, 0.04);
+    ink(box, 0.08);
     g.add(box);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.55 - i * 0.03, 0.05, 0.12), highlight);
+    band.position.y = 0.22;
+    g.add(band);
     const spike = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 5), dark);
     spike.position.y = 0.4;
+    ink(spike, 0.05);
     g.add(spike);
     if (i === 0) neck.add(g);
     else neckSegs[i - 1].add(g);
@@ -88,65 +120,78 @@ function makeDragonMesh() {
     neckSegs.push(g);
   }
 
-  // Head
   const head = new THREE.Group();
   const last = neckSegs[neckSegs.length - 1];
   last.add(head);
   head.position.set(0, 0.1, 0.7);
   const skull = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.7, 1.25), metal);
-  addHullOutline(skull, 0.05);
+  ink(skull, 0.1);
   head.add(skull);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.07, 0.12), highlight);
+  brow.position.set(0, 0.32, 0.55);
+  head.add(brow);
   const snout = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.7), metal);
   snout.position.set(0, -0.08, 0.85);
-  addHullOutline(snout, 0.04);
+  ink(snout, 0.08);
   head.add(snout);
   const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.7), dark);
   jaw.position.set(0, -0.38, 0.7);
+  ink(jaw, 0.06);
   head.add(jaw);
-  // crown spikes
   for (const [x, z] of [[-0.25, -0.2], [0.25, -0.2], [0, -0.45], [-0.4, 0.15], [0.4, 0.15]]) {
     const h = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.55, 5), dark);
     h.position.set(x, 0.5, z);
     h.rotation.z = x * 0.4;
+    ink(h, 0.05);
     head.add(h);
   }
   const eyes = [];
   for (const sx of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), eyeMat);
-    eye.position.set(sx * 0.22, 0.12, 0.58);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), eyeLit);
+    eye.position.set(sx * 0.22, 0.14, 0.62);
     head.add(eye);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), eyeLit);
-    pupil.position.set(sx * 0.22, 0.12, 0.7);
-    head.add(pupil);
-    eyes.push(eye);
+    const pin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 6, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })
+    );
+    pin.position.set(sx * 0.22, 0.15, 0.74);
+    head.add(pin);
+    const halo = makeHaloSprite(0xff2a20, 0.85);
+    halo.position.copy(eye.position);
+    head.add(halo);
+    eyes.push({ mesh: eye, halo });
   }
 
-  // Mouth (head) core — hidden until body cores are down
-  const mouthCore = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), coreMat);
-  mouthCore.position.set(0, -0.08, 1.15);
-  mouthCore.visible = false;
-  head.add(mouthCore);
+  // Mouth core — modest glow always so the head reads; blooms when exposed
+  const mouthRig = makeCoreRig(0.40, 3.2);
+  mouthRig.group.position.set(0, -0.08, 1.18);
+  mouthRig.group.scale.setScalar(0.55);
+  head.add(mouthRig.group);
+  const mouthCore = mouthRig.mesh;
 
-  // Body cores
   const coreDefs = [
-    { id: 'left', x: -0.95, y: 0.55, z: 1.0 },
-    { id: 'right', x: 0.95, y: 0.55, z: 1.0 },
-    { id: 'dorsal', x: 0, y: 0.85, z: -0.15 },
+    { id: 'left', x: -1.05, y: 0.55, z: 1.0 },
+    { id: 'right', x: 1.05, y: 0.55, z: 1.0 },
+    { id: 'dorsal', x: 0, y: 0.95, z: -0.15 },
     { id: 'rear', x: 0, y: 0.55, z: -1.7 },
   ];
   const bodyCores = [];
   for (const d of coreDefs) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), coreMat.clone());
-    mesh.position.set(d.x, d.y, d.z);
-    body.add(mesh);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.04, 6, 14), joint);
-    ring.position.copy(mesh.position);
+    const rig = makeCoreRig(0.48, 4.4);
+    rig.group.position.set(d.x, d.y, d.z);
+    body.add(rig.group);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.045, 6, 16), highlight);
+    ring.position.copy(rig.group.position);
     ring.rotation.x = Math.PI / 2;
     body.add(ring);
-    bodyCores.push({ id: d.id, mesh, ring, local: new THREE.Vector3(d.x, d.y, d.z) });
+    bodyCores.push({
+      id: d.id, mesh: rig.mesh, ring,
+      local: new THREE.Vector3(d.x, d.y, d.z),
+      halo: rig.halo, shell: rig.shell, hot: rig.hot, group: rig.group,
+      haloScale: rig.haloScale,
+    });
   }
 
-  // 8 spider legs, 2 long segments + a pointed tip
   const legs = [];
   const spreads = [0.55, 0.95, 1.35, 1.75];
   for (let i = 0; i < 8; i++) {
@@ -161,7 +206,7 @@ function makeDragonMesh() {
     const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, femurLen, 6), dark);
     upper.rotation.x = Math.PI / 2;
     upper.position.z = femurLen * 0.5;
-    addHullOutline(upper, 0.03);
+    ink(upper, 0.055);
     const j = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), joint);
     j.position.z = femurLen;
     const lowerG = new THREE.Group();
@@ -169,11 +214,11 @@ function makeDragonMesh() {
     const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.055, tibiaLen, 6), dark);
     lower.rotation.x = Math.PI / 2;
     lower.position.z = tibiaLen * 0.5;
-    addHullOutline(lower, 0.025);
+    ink(lower, 0.05);
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, tipLen, 5), dark);
     tip.rotation.x = Math.PI / 2;
-    tip.position.z = tibiaLen + tipLen * 0.4;
-    addHullOutline(tip, 0.02);
+    tip.position.z = tibiaLen + tipLen * 0.45;
+    ink(tip, 0.045);
     lowerG.add(lower, tip);
     attach.add(upper, j, lowerG);
     legs.push({
@@ -185,21 +230,29 @@ function makeDragonMesh() {
     });
   }
 
-  root.userData = { body, neck, neckSegs, head, jaw, eyes, mouthCore, bodyCores, legs, coreMat, coreDim };
+  root.userData = {
+    body, neck, neckSegs, head, jaw, eyes, mouthCore, mouthRig, bodyCores, legs,
+    coreMat: mouthRig.mesh.material, coreDim,
+  };
   return root;
 }
 
 class Core {
-  constructor(id, mesh, hp, isHead = false) {
+  constructor(id, mesh, hp, isHead = false, extras = {}) {
     this.id = id;
     this.mesh = mesh;
     this.hp = hp;
     this.maxHp = hp;
     this.alive = true;
     this.isHead = isHead;
-    this.radius = isHead ? 0.7 : 0.65;
+    this.radius = isHead ? 0.85 : 0.8;
     this.pos = new THREE.Vector3();
     this.exposed = !isHead;
+    this.halo = extras.halo || null;
+    this.shell = extras.shell || null;
+    this.hot = extras.hot || null;
+    this.group = extras.group || null;
+    this.haloScale = extras.haloScale || 2.4;
   }
   get position() { return this.pos; }
   sync() {
@@ -282,8 +335,8 @@ export class DragonBoss {
     this.mesh.scale.setScalar(0.15);
     this.scene.add(this.mesh);
     const ud = this.mesh.userData;
-    this.cores = ud.bodyCores.map((c) => new Core(c.id, c.mesh, BODY_CORE_HP, false));
-    this.headCore = new Core('head', ud.mouthCore, HEAD_CORE_HP, true);
+    this.cores = ud.bodyCores.map((c) => new Core(c.id, c.mesh, BODY_CORE_HP, false, c));
+    this.headCore = new Core('head', ud.mouthCore, HEAD_CORE_HP, true, ud.mouthRig || {});
     this.headCore.exposed = false;
     this.hpMax = BODY_CORE_HP * 4 + HEAD_CORE_HP;
     this.hp = this.hpMax;
@@ -435,15 +488,32 @@ export class DragonBoss {
       const open = this.attack === 'fire' && this.attackT > 0 && this.telegraph === '' ? 0.45 : 0.12;
       ud.jaw.rotation.x = open + Math.sin(this.age * 2) * 0.04;
     }
-    // pulse living cores
-    for (const c of this.cores) {
-      if (!c.alive) continue;
-      const s = 1 + Math.sin(this.age * 6 + c.hp) * 0.08;
-      c.mesh.scale.setScalar(s);
+    const pulseCore = (c, speed, base = 1) => {
+      if (!c || !c.alive) return;
+      const w = Math.sin(this.age * speed);
+      if (c.group) c.group.scale.setScalar(base * (1 + w * 0.1));
+      else c.mesh.scale.setScalar(base * (1 + w * 0.1));
+      if (c.halo) {
+        const hs = (c.haloScale || 2.4) * (1.05 + w * 0.22);
+        c.halo.scale.setScalar(hs);
+        c.halo.material.opacity = 0.75 + w * 0.2;
+      }
+      if (c.shell && c.shell.material) c.shell.material.opacity = 0.28 + w * 0.16;
+    };
+    for (const c of this.cores) pulseCore(c, 6);
+    if (this.headCore) {
+      const base = this.headCore.exposed ? 1.2 : 0.55;
+      if (this.headCore.group) this.headCore.group.visible = true;
+      pulseCore(this.headCore, 7.5, base);
     }
-    if (this.headCore && this.headCore.exposed && this.headCore.alive) {
-      const s = 1.1 + Math.sin(this.age * 8) * 0.12;
-      this.headCore.mesh.scale.setScalar(s);
+    if (ud.eyes) {
+      for (const e of ud.eyes) {
+        if (e.halo) {
+          const w = Math.sin(this.age * 5);
+          e.halo.scale.setScalar(0.8 + w * 0.15);
+          e.halo.material.opacity = 0.8 + w * 0.15;
+        }
+      }
     }
   }
 
@@ -715,7 +785,10 @@ export class DragonBoss {
       core.hp = 0;
       core.alive = false;
       core.mesh.material = this.mesh.userData.coreDim;
-      core.mesh.scale.setScalar(0.55);
+      core.mesh.scale.setScalar(0.45);
+      if (core.halo) core.halo.visible = false;
+      if (core.shell) core.shell.visible = false;
+      if (core.hot) core.hot.visible = false;
       sfx.coreBreak();
       this.fx?.inkBurst(core.pos.clone(), 0x1ea0ff, 16);
       this.fx?.sparks(core.pos.clone(), 0x1ea0ff, 8);
@@ -738,6 +811,10 @@ export class DragonBoss {
   _exposeHead() {
     this.headCore.exposed = true;
     this.headCore.mesh.visible = true;
+    if (this.headCore.group) this.headCore.group.visible = true;
+    if (this.headCore.halo) this.headCore.halo.visible = true;
+    if (this.headCore.shell) this.headCore.shell.visible = true;
+    if (this.headCore.group) this.headCore.group.scale.setScalar(1.25);
     sfx.roar();
     this.fx?.lightning();
     const el = document.getElementById('obj');

@@ -1,8 +1,8 @@
 // Courtyard arena, collision, pickups, rain, jump pads.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex, woodPlankTex } from './comic.js?v=finale';
-import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js?v=finale';
-import { applyBoxUVs, TILE, makeSkySphere } from './art.js?v=finale';
+import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex, woodPlankTex, makeHaloSprite, cloudCardTex } from './comic.js?v=inkbat';
+import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js?v=inkbat';
+import { applyBoxUVs, TILE, makeSkySphere } from './art.js?v=inkbat';
 
 const INNER = 18; // half-extent of the playable floor
 
@@ -1049,7 +1049,8 @@ export class World {
 
     // Pilings under the docks
     const piling = (x, z) => {
-      this._box(x, -1.7, z, 0.35, 3.0, 0.35, rust, false);
+      const m = this._box(x, -1.7, z, 0.35, 3.0, 0.35, rust, false);
+      addHullOutline(m, 0.05, 0xffffff);
     };
     for (const [x, z] of [
       [-6.5, 20], [6.5, 20], [-6.5, 13], [6.5, 13],
@@ -1062,36 +1063,44 @@ export class World {
       const g = new THREE.Group();
       g.position.set(cx, 0, cz);
       g.rotation.y = rotY;
-      const hullMat = makeToonMaterial({ color: 0x141416 });
+      const hullMat = makeToonMaterial({ color: 0x3a3a42 });
       const hull = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 14.5), hullMat);
       hull.position.y = -0.9;
-      addHullOutline(hull, 0.06);
+      addHullOutline(hull, 0.11, 0xffffff);
       g.add(hull);
       const bow = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.4, 4), hullMat);
       bow.rotation.x = -Math.PI / 2;
       bow.position.set(0, -0.7, -8.4);
+      addHullOutline(bow, 0.1, 0xffffff);
       g.add(bow);
       const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.22, 13.2), woodMat);
       deck.position.y = 0.52;
+      addHullOutline(deck, 0.05, 0xffffff);
       g.add(deck);
       const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.0, 3.6), rust);
       cabin.position.set(0, 1.6, 3.2);
-      addHullOutline(cabin, 0.05);
+      addHullOutline(cabin, 0.08, 0xffffff);
       g.add(cabin);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 8.5, 6), trim);
       mast.position.set(0, 4.8, -1.2);
+      addHullOutline(mast, 0.07, 0xffffff);
       g.add(mast);
       const yard = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.1, 0.12), trim);
       yard.position.set(0, 7.2, -1.2);
+      addHullOutline(yard, 0.06, 0xffffff);
       g.add(yard);
-      // red / blue running lights
-      const port = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6),
-        new THREE.MeshBasicMaterial({ color: 0xe10600, toneMapped: false }));
+      // red / blue running lights + glow
+      const port = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xe10600, toneMapped: false, fog: false }));
       port.position.set(-2.6, 0.7, 5.5);
-      const stbd = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6),
-        new THREE.MeshBasicMaterial({ color: 0x1ea0ff, toneMapped: false }));
+      const stbd = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x1ea0ff, toneMapped: false, fog: false }));
       stbd.position.set(2.6, 0.7, 5.5);
-      g.add(port, stbd);
+      const portH = makeHaloSprite(0xe10600, 1.6);
+      portH.position.copy(port.position);
+      const stbdH = makeHaloSprite(0x1ea0ff, 1.6);
+      stbdH.position.copy(stbd.position);
+      g.add(port, stbd, portH, stbdH);
       this.group.add(g);
       if (walk) {
         // World-space deck collision (ships face -Z when rotY = 0)
@@ -1113,31 +1122,40 @@ export class World {
 
     // Cranes
     const crane = (x, z, yaw, accent) => {
-      this._box(x, 4.2, z, 0.7, 8.4, 0.7, rust);
+      const post = this._box(x, 4.2, z, 0.7, 8.4, 0.7, rust);
+      addHullOutline(post, 0.08, 0xffffff);
       const boom = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 8.5), rust);
       boom.position.set(x, 8.2, z);
       boom.rotation.y = yaw;
       boom.rotation.x = -0.28;
       const d = new THREE.Vector3(0, 0, -4.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
       boom.position.add(d.clone().multiplyScalar(0.15));
+      addHullOutline(boom, 0.07, 0xffffff);
       this.group.add(boom);
       const hook = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.7, 0.22), trim);
       const tip = new THREE.Vector3(x, 5.6, z).add(new THREE.Vector3(0, 0, -6.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
       hook.position.copy(tip);
+      addHullOutline(hook, 0.06, 0xffffff);
       this.group.add(hook);
       const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.8, 4), trim);
       cable.position.set(tip.x, tip.y + 1.5, tip.z);
       this.group.add(cable);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
-        new THREE.MeshBasicMaterial({ color: accent, toneMapped: false }));
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6),
+        new THREE.MeshBasicMaterial({ color: accent, toneMapped: false, fog: false }));
       lamp.position.set(x, 8.5, z);
-      this.group.add(lamp);
+      const lampH = makeHaloSprite(accent, 1.8);
+      lampH.position.copy(lamp.position);
+      this.group.add(lamp, lampH);
     };
     crane(-15.5, 6.2, Math.PI * 0.35, 0x1ea0ff);
     crane(15.5, -5.5, -Math.PI * 0.6, 0xe10600);
 
     // Crate stacks (cover for the fire sweep)
-    const crate = (x, z, sx, sy, sz) => this._box(x, sy / 2, z, sx, sy, sz, dark);
+    const crate = (x, z, sx, sy, sz) => {
+      const m = this._box(x, sy / 2, z, sx, sy, sz, dark);
+      addHullOutline(m, 0.06, 0xffffff);
+      return m;
+    };
     crate(-6.2, 5.6, 1.7, 1.7, 1.7);
     crate(-6.0, 7.0, 1.4, 2.4, 1.4);
     crate(6.3, 5.8, 1.8, 1.6, 1.8);
@@ -1154,11 +1172,34 @@ export class World {
 
     // Lanterns — red / blue accents along the docks
     const lantern = (x, y, z, color) => {
-      this._box(x, y - 0.5, z, 0.14, 1.3, 0.14, trim, false);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6),
-        new THREE.MeshBasicMaterial({ color, toneMapped: false }));
-      bulb.position.set(x, y + 0.2, z);
-      this.group.add(bulb);
+      const post = this._box(x, y - 0.5, z, 0.14, 1.3, 0.14, trim, false);
+      addHullOutline(post, 0.04, 0xffffff);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6),
+        new THREE.MeshBasicMaterial({ color, toneMapped: false, fog: false }));
+      bulb.position.set(x, y + 0.22, z);
+      const halo = makeHaloSprite(color, 1.5);
+      halo.position.copy(bulb.position);
+      // Light pool on the dock (unlit, fog-exempt so the color holds at night)
+      const pool = new THREE.Mesh(
+        new THREE.CircleGeometry(2.1, 20),
+        new THREE.MeshBasicMaterial({
+          color, transparent: true, opacity: 0.28, depthWrite: false,
+          side: THREE.DoubleSide, fog: false, toneMapped: false,
+        })
+      );
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(x, 0.06, z);
+      pool.renderOrder = 1;
+      const pool2 = new THREE.Mesh(
+        new THREE.CircleGeometry(0.7, 16),
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false,
+          side: THREE.DoubleSide, fog: false, toneMapped: false,
+        })
+      );
+      pool2.rotation.x = -Math.PI / 2;
+      pool2.position.set(x, 0.07, z);
+      this.group.add(bulb, halo, pool, pool2);
     };
     const red = 0xe10600, blue = 0x1ea0ff;
     lantern(-7.4, 1.8, 20.2, red); lantern(7.4, 1.8, 20.2, blue);
@@ -1168,6 +1209,30 @@ export class World {
     lantern(-3.4, 1.8, -16.6, red); lantern(3.4, 1.8, -16.6, blue);
     lantern(-8.0, 1.8, 8.0, blue); lantern(8.0, 1.8, 8.0, red);
     lantern(-8.0, 1.8, -8.0, red); lantern(8.0, 1.8, -8.0, blue);
+
+    // Lighter storm backdrop + moon behind the quay so the dragon silhouette reads
+    const clouds = new THREE.Mesh(
+      new THREE.PlaneGeometry(70, 32),
+      new THREE.MeshBasicMaterial({
+        map: cloudCardTex(), color: 0xd8e0ea, transparent: true, opacity: 0.85,
+        depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false,
+      })
+    );
+    clouds.position.set(0, 14, -36);
+    clouds.renderOrder = -6;
+    this.group.add(clouds);
+    const moon = new THREE.Mesh(
+      new THREE.CircleGeometry(5.4, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf4f6ff, fog: false, toneMapped: false, side: THREE.DoubleSide })
+    );
+    moon.position.set(2.5, 16.5, -34);
+    this.group.add(moon);
+    const moonHalo = makeHaloSprite(0xd8e8ff, 16);
+    moonHalo.position.copy(moon.position);
+    moonHalo.material.opacity = 0.7;
+    this.group.add(moonHalo);
+    const addHullOutlineMoon = addHullOutline(moon, 0.08, 0xffffff);
+    void addHullOutlineMoon;
 
     // Jump pads — one up onto the ship, one across the west dock
     this._makePad(new THREE.Vector3(0, 0.08, 18.5), new THREE.Vector3(0, 11.5, -14));

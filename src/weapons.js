@@ -1,7 +1,7 @@
-// CC0 viewmodel loading / restyle, plus a procedural lightning sword and rocket.
+// CC0 viewmodel loading / restyle, plus a procedural spiked bat and rocket.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeToonMaterial, addHullOutline } from './comic.js?v=finale';
+import { makeToonMaterial, addHullOutline, makeCanvasTexture } from './comic.js?v=inkbat';
 
 const loader = new GLTFLoader();
 
@@ -103,82 +103,121 @@ export async function loadWeaponModels() {
   return out;
 }
 
-export function makeLightningSword() {
-  const g = new THREE.Group();
-  const steel = makeToonMaterial({ color: 0xd4d4d8, emissive: 0x1ea0ff, emissiveIntensity: 0.12 });
-  const dark = makeToonMaterial({ color: 0x1a1a1a });
-  const wrap = makeToonMaterial({ color: 0x2a2a30 });
-  const glow = makeToonMaterial({ color: 0x041018, emissive: 0x1ea0ff, emissiveIntensity: 1.35 });
 
-  const blade = new THREE.Mesh(makeBladeGeo(0.62, 0.10, 0.028), steel);
-  blade.position.y = 0.135;
-  addHullOutline(blade, 0.01);
-  const edge = new THREE.Mesh(makeBladeGeo(0.63, 0.03, 0.036), glow);
-  edge.position.y = 0.135;
 
-  const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.028, 10), dark);
-  guard.position.y = 0.12;
-  guard.rotation.z = Math.PI / 2;
-  addHullOutline(guard, 0.008);
-  const guardWing = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.2, 8), dark);
-  guardWing.position.y = 0.12;
-  guardWing.rotation.z = Math.PI / 2;
-  const gem = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), glow);
-  gem.position.y = 0.125;
-
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.16, 10), wrap);
-  grip.position.y = 0.02;
-  for (let i = 0; i < 5; i++) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 5, 10), dark);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = -0.04 + i * 0.028;
-    g.add(ring);
-  }
-  const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), dark);
-  pommel.position.y = -0.08;
-  const pommelGem = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), glow);
-  pommelGem.position.y = -0.08;
-
-  g.add(blade, edge, guard, guardWing, gem, grip, pommel, pommelGem);
-  return g;
+function batWoodTex() {
+  if (batWoodTex._t) return batWoodTex._t;
+  const tex = makeCanvasTexture(256, (ctx, s) => {
+    ctx.fillStyle = '#ddd6c8';
+    ctx.fillRect(0, 0, s, s);
+    for (let x = 0; x < s; x += 22) {
+      const g = 196 + ((Math.random() * 28) | 0);
+      ctx.fillStyle = `rgb(${g + 8},${g},${g - 14})`;
+      ctx.fillRect(x, 0, 20, s);
+      ctx.fillStyle = 'rgba(40,28,16,0.18)';
+      ctx.fillRect(x, 0, 1, s);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x + 2, 0, 2, s);
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = `rgba(50,35,20,${0.08 + Math.random() * 0.1})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const y0 = Math.random() * s;
+        ctx.moveTo(x + 3, y0);
+        ctx.bezierCurveTo(x + 10, y0 + 40, x + 8, y0 + 90, x + 6, y0 + 140);
+        ctx.stroke();
+      }
+    }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  batWoodTex._t = tex;
+  return tex;
 }
 
-function makeBladeGeo(len, width, thick) {
-  const segs = 10;
-  const pos = [];
-  const uvs = [];
-  const idx = [];
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const y = t * len;
-    // taper, sharper near the tip
-    const w = width * Math.pow(1 - t, 0.55);
-    const th = thick * Math.pow(1 - t, 0.4);
-    // diamond cross-section: +X, +Z, -X, -Z
-    const pts = [
-      [w, y, 0],
-      [0, y, th],
-      [-w, y, 0],
-      [0, y, -th],
-    ];
-    for (let k = 0; k < 4; k++) { pos.push(...pts[k]); uvs.push(k / 4, t); }
+export function makeSpikedBat() {
+  const g = new THREE.Group();
+  const woodMap = batWoodTex();
+  const wood = makeToonMaterial({ color: 0xffffff, map: woodMap, shade: 0.45 });
+  const woodDark = makeToonMaterial({ color: 0x9a8c78, shade: 0.5 });
+  const tape = makeToonMaterial({ color: 0xf4f2ea, shade: 0.4 });
+  const tapeDark = makeToonMaterial({ color: 0xc8c4b8, shade: 0.45 });
+  const steel = new THREE.MeshBasicMaterial({ color: 0xf0f0f4, fog: false, toneMapped: false });
+  const iron = new THREE.MeshBasicMaterial({ color: 0x9a9aa4, fog: false, toneMapped: false });
+
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), woodDark);
+  knob.position.y = -0.09;
+  addHullOutline(knob, 0.01);
+  g.add(knob);
+
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.22, 10), woodDark);
+  grip.position.y = 0.03;
+  addHullOutline(grip, 0.009);
+  g.add(grip);
+  for (let i = 0; i < 6; i++) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.028 + (i % 2) * 0.002, 0.008, 5, 10),
+      i % 2 ? tapeDark : tape
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.05 + i * 0.028;
+    g.add(ring);
   }
-  // tip cap already a point-ish at last ring (w ~ 0)
-  for (let i = 0; i < segs; i++) {
-    const a = i * 4, b = (i + 1) * 4;
-    for (let k = 0; k < 4; k++) {
-      const k2 = (k + 1) % 4;
-      idx.push(a + k, b + k, b + k2);
-      idx.push(a + k, b + k2, a + k2);
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.030, 0.56, 12), wood);
+  barrel.position.y = 0.40;
+  addHullOutline(barrel, 0.014);
+  g.add(barrel);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), wood);
+  tip.scale.set(1, 0.55, 1);
+  tip.position.y = 0.68;
+  addHullOutline(tip, 0.012);
+  g.add(tip);
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(0.014, 0.46, 0.006),
+    new THREE.MeshBasicMaterial({ color: 0xf7f7f2, fog: false, toneMapped: false })
+  );
+  stripe.position.set(0.058, 0.42, 0);
+  g.add(stripe);
+
+  // Steel bands under the spike cluster, so the business end reads in silhouette
+  for (const y of [0.50, 0.62, 0.70]) {
+    const band = new THREE.Mesh(
+      new THREE.TorusGeometry(0.066, 0.008, 5, 12),
+      steel
+    );
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    addHullOutline(band, 0.004);
+    g.add(band);
+  }
+
+  const spikeGeo = new THREE.ConeGeometry(0.024, 0.12, 5);
+  const nailGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.07, 5);
+  const up = new THREE.Vector3(0, 1, 0);
+  const outward = new THREE.Vector3();
+  for (let ring = 0; ring < 3; ring++) {
+    const y = 0.52 + ring * 0.085;
+    const n = 7;
+    const off = ring * 0.32;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + off;
+      const spike = new THREE.Mesh(spikeGeo, steel);
+      const r = 0.066;
+      spike.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      outward.set(Math.cos(a), 0.08, Math.sin(a)).normalize();
+      spike.quaternion.setFromUnitVectors(up, outward);
+      addHullOutline(spike, 0.006);
+      g.add(spike);
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
+  for (const [a, y] of [[0.4, 0.48], [2.2, 0.49], [3.8, 0.46], [5.1, 0.50]]) {
+    const nail = new THREE.Mesh(nailGeo, iron);
+    nail.position.set(Math.cos(a) * 0.052, y, Math.sin(a) * 0.052);
+    outward.set(Math.cos(a), 0.08, Math.sin(a)).normalize();
+    nail.quaternion.setFromUnitVectors(up, outward);
+    g.add(nail);
+  }
+  return g;
 }
 
 export function makeProceduralLauncher() {

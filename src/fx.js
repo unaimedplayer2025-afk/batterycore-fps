@@ -1,7 +1,7 @@
-// Ink bursts, sparks, muzzle puffs, lightning timing, sword arcs.
+// Ink bursts, sparks, muzzle puffs, lightning timing, melee arcs.
 import * as THREE from 'three';
-import { makeToonMaterial } from './comic.js?v=finale';
-import { sfx } from './audio.js?v=finale';
+import { makeToonMaterial } from './comic.js?v=inkbat';
+import { sfx } from './audio.js?v=inkbat';
 
 export class FX {
   constructor(scene, composer) {

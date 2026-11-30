@@ -7,7 +7,7 @@
 - [x] Courtyard arena: walls, pillars, ramps, raised walkway, 2 jump pads, cross banners, parody-coin pickups (BORK, ETHE-REAL, SOUL, XRIP, rare BUTCOIN)
 - [x] Fall / void respawn in both arenas (20 dmg, HP floored at 1); bots that fall count as kills
 - [x] Quake-style movement: pointer lock, mouse look, WASD, jump, air control, strafe-jump, weapon bob, landing dip
-- [x] Lightning sword (slash + charged lunge) and battery gun (rapid blue bolts, ink impacts)
+- [x] Spiked baseball bat (quick swing + charged home-run) and lightning gun (hold-fire beam, ink impacts)
 - [x] Spider bot waves with procedural legs, ink-death bursts, SWARM meter and warning (no dragon)
 - [x] Comic HUD, title / pause / death / restart
 - [x] Synthesized SFX plus John's looping background track (low volume). M mutes both. No Wadget, no old battle tracks.

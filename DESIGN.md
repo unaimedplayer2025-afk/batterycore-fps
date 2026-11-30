@@ -20,7 +20,7 @@ Quake 3 speed. Fast running and strafing, jump pads, air control, and bunny-hop 
 ## Weapons
 
 1. Rocket launcher (key 1, starting weapon) — slow visible rockets, splash damage, knockback, and rocket jumps.
-2. Lightning sword (key 2) — fast melee slash with a white ink arc; hold fire for a charged lunge.
+2. Spiked baseball bat (key 2) — fast melee swing (~0.35s) with a short-range cone hit, knockback, hit-stop, and a white ink flash; hold fire for a charged home-run that launches bots.
 3. Lightning gun (key 3) — Quake 3-style hold-to-fire hitscan beam (~19 m), jagged electric blue-white bolt, impact sparks, drains SOUL cells.
 
 ## Enemies
