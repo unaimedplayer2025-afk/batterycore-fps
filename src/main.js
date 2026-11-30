@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { ComicComposer, lightU } from './comic.js?v=title2';
-import { World } from './world.js?v=title2';
-import { Player } from './player.js?v=title2';
-import { Swarm } from './bots.js?v=title2';
-import { FX } from './fx.js?v=title2';
-import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js?v=title2';
-import { loadWeaponModels } from './weapons.js?v=title2';
-import { loadArtTextures } from './art.js?v=title2';
+import { ComicComposer, lightU } from './comic.js?v=finale';
+import { World } from './world.js?v=finale';
+import { Player } from './player.js?v=finale';
+import { Swarm } from './bots.js?v=finale';
+import { FX } from './fx.js?v=finale';
+import { initAudio, startAudio, toggleMute, sfx, isAudioStarted, isMuted, setPaused, musicPlaying } from './audio.js?v=finale';
+import { loadWeaponModels } from './weapons.js?v=finale';
+import { loadArtTextures } from './art.js?v=finale';
+import { DragonBoss } from './boss.js?v=finale';
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test') || params.get('q') === 'low';
@@ -34,14 +35,27 @@ const composer = new ComicComposer(renderer, scene, camera, viewScene, viewCam);
 const fx = new FX(scene, composer);
 const player = new Player(camera, viewScene, world, fx);
 const swarm = new Swarm(scene, world, fx);
-player._botsHit = (o, d, r, rad) => swarm.hits(o, d, r, rad);
-player._boltBot = (o, d, r) => swarm.boltHit(o, d, r);
-player._blastBots = (o, rad, dmg, kn) => swarm.blast(o, rad, dmg, kn);
+const boss = new DragonBoss(scene, world, fx, swarm);
+player._botsHit = (o, d, r, rad) => {
+  const list = swarm.hits(o, d, r, rad);
+  if (boss.active) list.push(...boss.hits(o, d, r, rad));
+  return list;
+};
+player._boltBot = (o, d, r) => {
+  const a = swarm.boltHit(o, d, r);
+  const b = boss.active ? boss.boltHit(o, d, r) : null;
+  if (a && b) return a.dist <= b.dist ? a : b;
+  return a || b;
+};
+player._blastBots = (o, rad, dmg, kn) => {
+  swarm.blast(o, rad, dmg, kn);
+  if (boss.active) boss.blast(o, rad, dmg, kn);
+};
 loadWeaponModels().then((models) => player.attachModels(models)).catch((e) => console.warn('weapon models', e));
 
 initAudio();
 
-let mode = 'title'; // title, play, pause, dead, continued
+let mode = 'title'; // title, play, pause, dead, trans, win
 let quality = START_QUALITY;
 let pr = quality === 0 ? 0.55 : quality === 1 ? 0.75 : Math.min(1, window.devicePixelRatio || 1);
 let time = 0, acc = 0, frames = 0, fps = 60, fpsT = 0, fpsN = 0;
@@ -49,10 +63,13 @@ let last = performance.now();
 let lockWanted = false;
 const lookFallback = TEST;
 const FAST = params.has('fast');
-let phase = 'fight'; // fight, gate, cave, done
+let phase = 'fight'; // fight, gate, cave, harbor, merge, boss, win
+let checkpoint = 'courtyard'; // courtyard, harbor, boss
 let objective = '';
 const COURTYARD_FOG = 0x0b0b0e;
 const CAVE_FOG = 0x060814;
+const HARBOR_FOG = 0x05060a;
+const START_LVL = params.get('lvl');
 
 function setSize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -72,7 +89,7 @@ window.addEventListener('resize', setSize);
 setSize();
 
 function show(id) {
-  for (const s of ['title', 'pause', 'dead', 'cont']) {
+  for (const s of ['title', 'pause', 'dead', 'trans', 'win']) {
     const el = document.getElementById(s);
     if (el) el.classList.toggle('off', s !== id);
   }
@@ -85,15 +102,8 @@ function startGame(fresh) {
   try { startAudio(); } catch (e) { console.warn('audio start failed', e); }
   try {
     if (fresh) {
-      phase = 'fight';
-      world.closeGate();
-      world.setArena('courtyard');
-      scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
-      player.reset();
-      swarm.reset('courtyard');
-      swarm.fast = FAST;
-      swarm.spawnWave();
-      setObjective(waveText());
+      const lvl = (START_LVL === 'harbor' || START_LVL === 'boss') ? START_LVL : 'courtyard';
+      bootRun(lvl);
     }
   } catch (e) {
     console.warn('start reset failed', e);
@@ -106,7 +116,7 @@ function startGame(fresh) {
 
 function waveText() {
   const remain = swarm.remaining();
-  const label = world.arenaName === 'cave' ? 'CAVE WAVE' : 'WAVE';
+  const label = world.arenaName === 'cave' ? 'CAVE WAVE' : (world.arenaName === 'harbor' ? 'HARBOR WAVE' : 'WAVE');
   return label + ' ' + swarm.wave + '/' + swarm.wavesMax + '  –  KILL ' + remain + ' BOT' + (remain === 1 ? '' : 'S');
 }
 
@@ -129,18 +139,71 @@ function onWavesCleared(arena) {
     sfx.gate();
     setObjective('GATE OPEN – GO!');
   } else if (arena === 'cave') {
-    phase = 'done';
-    setObjective('TO BE CONTINUED');
-    continuedScreen();
+    phase = 'trans';
+    setObjective('THE HARBOR');
+    harborPanel();
+  } else if (arena === 'harbor') {
+    phase = 'merge';
+    checkpoint = 'boss';
+    setObjective('THE SWARM MERGES');
+    player.invuln = Math.max(player.invuln, 3.5);
+    boss.startMerge({ fast: FAST });
   }
 }
 swarm.onClear = onWavesCleared;
 
-function continuedScreen() {
-  mode = 'continued';
+function harborPanel() {
+  mode = 'trans';
   lockWanted = false;
   if (document.pointerLockElement) document.exitPointerLock?.();
-  show('cont');
+  show('trans');
+}
+
+function startVictory() {
+  phase = 'win';
+  player.frozen = true;
+  player.stopLightning();
+  lockWanted = false;
+  if (document.pointerLockElement) document.exitPointerLock?.();
+  const fade = document.getElementById('fade');
+  if (fade) fade.classList.add('on');
+  setTimeout(() => {
+    mode = 'win';
+    player.frozen = false;
+    if (fade) fade.classList.remove('on');
+    try { sfx.win(); } catch (e) {}
+    show('win');
+  }, 800);
+}
+
+function bootRun(kind) {
+  boss.dispose();
+  player.frozen = false;
+  if (kind === 'harbor') {
+    loadHarbor({ fade: false });
+  } else if (kind === 'boss') {
+    loadHarbor({ boss: true, fade: false, fast: FAST });
+  } else {
+    checkpoint = 'courtyard';
+    phase = 'fight';
+    world.closeGate();
+    world.setArena('courtyard');
+    scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
+    player.reset();
+    swarm.reset('courtyard');
+    swarm.fast = FAST;
+    swarm.spawnWave();
+    setObjective(waveText());
+  }
+}
+
+function restartFromCheckpoint() {
+  try { startAudio(); } catch (e) { console.warn('audio start failed', e); }
+  try { bootRun(checkpoint || 'courtyard'); } catch (e) { console.warn('restart failed', e); }
+  mode = 'play';
+  show(null);
+  lockWanted = true;
+  requestLock();
 }
 
 let caveLoading = false;
@@ -171,12 +234,65 @@ function loadCave() {
   }, 320);
 }
 
+let harborLoading = false;
+function loadHarbor(opts = {}) {
+  if (harborLoading) return;
+  harborLoading = true;
+  const goBoss = !!opts.boss;
+  checkpoint = goBoss ? 'boss' : 'harbor';
+  const fade = document.getElementById('fade');
+  const delay = opts.fade === false ? 0 : 320;
+  if (delay && fade) fade.classList.add('on');
+  const run = () => {
+    try {
+      boss.dispose();
+      world.setArena('harbor');
+      scene.fog = new THREE.FogExp2(HARBOR_FOG, 0.016);
+      player.reset();
+      player.frozen = false;
+      swarm.reset('harbor');
+      swarm.fast = FAST;
+      if (goBoss) {
+        swarm.cleared = true;
+        swarm.between = 999;
+        phase = 'merge';
+        setObjective('THE SWARM MERGES');
+        player.invuln = Math.max(player.invuln, 3.5);
+        boss.startMerge({ fast: !!(opts.fast || FAST) });
+      } else {
+        swarm.spawnWave();
+        phase = 'harbor';
+        setObjective(waveText());
+      }
+    } catch (e) {
+      console.warn('loadHarbor failed', e);
+    }
+    harborLoading = false;
+    if (fade) fade.classList.remove('on');
+  };
+  if (delay) setTimeout(run, delay);
+  else run();
+}
+
+boss.onMergeDone = () => {
+  phase = 'boss';
+  checkpoint = 'boss';
+  player.frozen = false;
+  player.invuln = Math.max(player.invuln, 0.8);
+  setObjective('DESTROY THE CORES');
+};
+boss.onWin = () => startVictory();
+
 function returnToTitle() {
   world.closeGate();
   world.setArena('courtyard');
   scene.fog = new THREE.FogExp2(COURTYARD_FOG, 0.012);
   phase = 'fight';
+  checkpoint = 'courtyard';
   caveLoading = false;
+  harborLoading = false;
+  boss.dispose();
+  player.frozen = false;
   mode = 'title';
   show('title');
 }
@@ -225,8 +341,12 @@ function die() {
   mode = 'dead';
   lockWanted = false;
   if (document.pointerLockElement) document.exitPointerLock?.();
+  const place = checkpoint === 'boss' ? 'THE DRAGON STILL STANDS'
+    : checkpoint === 'harbor' ? 'THE SWARM TAKES THE HARBOR'
+    : world.arenaName === 'cave' ? 'THE SWARM TAKES THE CAVE'
+    : 'THE SWARM TAKES THE COURTYARD';
   document.getElementById('deadSub').textContent =
-    'WAVE ' + swarm.wave + '   KILLS ' + swarm.kills;
+    place + '   WAVE ' + swarm.wave + '   KILLS ' + swarm.kills;
   player.stopLightning();
   show('dead');
 }
@@ -269,8 +389,16 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (mode === 'pause' && e.code === 'Enter') { resume(); return; }
-  if (mode === 'dead' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { startGame(true); return; }
-  if (mode === 'continued' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { returnToTitle(); return; }
+  if (mode === 'dead' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { restartFromCheckpoint(); return; }
+  if (mode === 'trans' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) {
+    loadHarbor();
+    mode = 'play';
+    show(null);
+    lockWanted = true;
+    requestLock();
+    return;
+  }
+  if (mode === 'win' && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR')) { returnToTitle(); return; }
   if (mode !== 'play' || player.dead) return;
   player.keys.add(e.code);
   if (e.code === 'Space') { e.preventDefault(); player.jumpPressed(); }
@@ -284,8 +412,16 @@ canvas.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   if (mode === 'title') { startGame(true); return; }
   if (mode === 'pause') { resume(); return; }
-  if (mode === 'dead') { startGame(true); return; }
-  if (mode === 'continued') { returnToTitle(); return; }
+  if (mode === 'dead') { restartFromCheckpoint(); return; }
+  if (mode === 'trans') {
+    loadHarbor();
+    mode = 'play';
+    show(null);
+    lockWanted = true;
+    requestLock();
+    return;
+  }
+  if (mode === 'win') { returnToTitle(); return; }
   if (mode === 'play') {
     if (!lookFallback && document.pointerLockElement !== canvas) requestLock();
     player.mouseDown = true;
@@ -340,8 +476,17 @@ for (const ev of ['pointerdown', 'click', 'touchstart']) {
 }
 window.__startFromTitle = onTitleStart;
 document.getElementById('pause').addEventListener('click', () => resume());
-document.getElementById('dead').addEventListener('click', () => startGame(true));
-document.getElementById('cont').addEventListener('click', () => returnToTitle());
+document.getElementById('dead').addEventListener('click', () => restartFromCheckpoint());
+const transEl = document.getElementById('trans');
+if (transEl) transEl.addEventListener('click', () => {
+  loadHarbor();
+  mode = 'play';
+  show(null);
+  lockWanted = true;
+  requestLock();
+});
+const winEl = document.getElementById('win');
+if (winEl) winEl.addEventListener('click', () => returnToTitle());
 
 // ----- HUD -----
 function hud() {
@@ -361,9 +506,31 @@ function hud() {
   if (amLbl) amLbl.textContent = player.weapon === 3 ? 'CELLS' : (player.weapon === 1 ? 'ROCKETS' : 'AMMO');
   document.getElementById('swBar').querySelector('i').style.transform = `scaleX(${swarm.meter / 100})`;
   document.getElementById('swBar').classList.toggle('hot', swarm.meter >= 70);
-  document.getElementById('wvLbl').textContent = (world.arenaName === 'cave' ? 'CAVE ' : '') +
-    'WAVE ' + Math.max(1, swarm.wave) + '/' + swarm.wavesMax;
-  if (phase === 'fight' || phase === 'cave') setObjective(waveText());
+  const bossMode = phase === 'boss' || phase === 'merge';
+  const swLbl = document.getElementById('swLbl');
+  const swBar = document.getElementById('swBar');
+  if (swLbl) swLbl.style.opacity = bossMode ? '0' : '1';
+  if (swBar) swBar.style.opacity = bossMode ? '0' : '1';
+  const bh = document.getElementById('bossHud');
+  if (bh) bh.classList.toggle('on', phase === 'boss' && boss.fighting);
+  document.getElementById('hud').classList.toggle('boss', phase === 'boss' || phase === 'merge');
+  if (phase === 'boss' && boss.fighting) {
+    const fill = document.getElementById('bossBar');
+    if (fill) fill.querySelector('i').style.transform = `scaleX(${Math.max(0, boss.hp) / Math.max(1, boss.hpMax)})`;
+    const sub = document.getElementById('bossSub');
+    if (sub) {
+      sub.textContent = (boss.headCore && boss.headCore.exposed)
+        ? 'HEAD CORE EXPOSED'
+        : ('CORES ' + boss.coresAlive() + '/4');
+    }
+  }
+  let wv = 'WAVE ' + Math.max(1, swarm.wave) + '/' + swarm.wavesMax;
+  if (phase === 'boss') wv = 'DRAGON';
+  else if (phase === 'merge') wv = 'THE SWARM MERGES';
+  else if (world.arenaName === 'cave') wv = 'CAVE ' + wv;
+  else if (world.arenaName === 'harbor') wv = 'HARBOR ' + wv;
+  document.getElementById('wvLbl').textContent = wv;
+  if (phase === 'fight' || phase === 'cave' || phase === 'harbor') setObjective(waveText());
   projectMarker();
 }
 
@@ -414,6 +581,7 @@ function frame(now) {
   if (mode === 'play') {
     player.update(dt);
     swarm.update(dt, player);
+    boss.update(dt, player);
     hud();
     if (player.dead && mode === 'play') die();
     if (phase === 'gate' && world.inGate(player.pos)) loadCave();
@@ -441,6 +609,8 @@ window.__dbg = {
       swarm: swarm.meter, wave: swarm.wave, wavesMax: swarm.wavesMax,
       kills: swarm.kills, remain: swarm.remaining(),
       arena: world.arenaName, phase, objective, gateOpen: !!(world.gate && world.gate.open),
+      checkpoint,
+      boss: boss.snapshot(),
       bots: swarm.snapshot(),
       p: player.snapshot(),
       pads: world.pads.map((p) => ({ x: p.pos.x, y: p.pos.y, z: p.pos.z })),
@@ -450,7 +620,14 @@ window.__dbg = {
   },
   look(dx, dy) { player.look(dx, dy); },
   lightning() { fx.lightning(); },
-  start() { if (mode === 'title' || mode === 'dead') startGame(true); if (mode === 'pause') resume(); },
+  start() {
+    if (mode === 'title') startGame(true);
+    else if (mode === 'dead') restartFromCheckpoint();
+    if (mode === 'pause') resume();
+    if (mode === 'trans') {
+      loadHarbor(); mode = 'play'; show(null); lockWanted = true; requestLock();
+    }
+  },
   pause() { pause(); },
   setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); player.onGround = true; player.airTime = 0; player.fallCool = 0; },
   setWeapon(n) { player.setWeapon(n); },
@@ -476,8 +653,16 @@ window.__dbg = {
   spawnWave() { swarm.cleared = false; return swarm.spawnWave(); },
   openGate() { phase = 'gate'; world.openGate(); setObjective('GATE OPEN – GO!'); },
   gotoCave() { phase = 'gate'; world.openGate(); loadCave(); },
-  gotoEnd() { phase = 'done'; continuedScreen(); },
-  setArena(n) { if (n === 'cave') { phase = 'gate'; loadCave(); } else startGame(true); },
+  gotoEnd() { phase = 'trans'; harborPanel(); },
+  gotoHarbor() { mode = 'play'; show(null); loadHarbor({ fade: false }); },
+  gotoBoss() { mode = 'play'; show(null); loadHarbor({ boss: true, fade: false, fast: true }); },
+  gotoWin() { startVictory(); },
+  setArena(n) {
+    if (n === 'cave') { phase = 'gate'; loadCave(); }
+    else if (n === 'harbor') { mode = 'play'; show(null); loadHarbor({ fade: false }); }
+    else if (n === 'boss') { mode = 'play'; show(null); loadHarbor({ boss: true, fade: false, fast: true }); }
+    else startGame(true);
+  },
   lineupCoins() {
     world.debugLineup(new THREE.Vector3(0, 0.55, 4));
     player.pos.set(0, 0, 8.6);

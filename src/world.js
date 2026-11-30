@@ -1,8 +1,8 @@
 // Courtyard arena, collision, pickups, rain, jump pads.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex } from './comic.js?v=title2';
-import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js?v=title2';
-import { applyBoxUVs, TILE, makeSkySphere } from './art.js?v=title2';
+import { makeToonMaterial, addHullOutline, stoneFloorTex, stoneWallTex, bannerTex, padGlowTex, woodPlankTex } from './comic.js?v=finale';
+import { makeButcoin, makeBork, makeEthereal, makeSoul, makeXrip } from './weapons.js?v=finale';
+import { applyBoxUVs, TILE, makeSkySphere } from './art.js?v=finale';
 
 const INNER = 18; // half-extent of the playable floor
 
@@ -42,6 +42,13 @@ export class World {
     this._buildCave();
     this._endArena();
 
+    this._beginArena('harbor', { spawn: new THREE.Vector3(0, 0, 16.5), yaw: 0, fallY: -8, bounds: 26 });
+    this._buildHarbor();
+    this._endArena();
+
+    // Rain lives on the scene, not the courtyard group, so the harbor can use it too.
+    if (this._rainLines) this.scene.add(this._rainLines);
+
     this.setArena('courtyard');
     if (art) this.applyArt(art);
   }
@@ -60,6 +67,8 @@ export class World {
     paint(this._mats.yardWall, art.wallCastle);
     paint(this._mats.cavePlat, art.wallCave);
     paint(this._mats.caveWall, art.wallCave);
+    paint(this._mats.harborQuay, art.floorCobble);
+    paint(this._mats.harborStone, art.wallCastle);
     const putSky = (name, map, radius) => {
       const a = this.arenas[name];
       if (!a) return;
@@ -69,6 +78,7 @@ export class World {
     };
     putSky('courtyard', art.skyStorm, 80);
     putSky('cave', art.skyCave, 70);
+    putSky('harbor', art.skyStorm, 90);
   }
 
   _beginArena(name, meta) {
@@ -153,7 +163,7 @@ export class World {
       p.mesh.visible = true;
       p.respawn = 0;
     }
-    if (this._rainLines) this._rainLines.visible = name === 'courtyard';
+    if (this._rainLines) this._rainLines.visible = (name === 'courtyard' || name === 'harbor');
     if (name === 'courtyard' && !this.gate.open && this.gate.arrow) this.gate.arrow.visible = false;
   }
 
@@ -422,6 +432,10 @@ export class World {
       kind, pos: pos.clone(), mesh: g, alive: true, respawn: 0,
       wait: kind === 'butcoin' ? 120 : respawn, bob: Math.random() * 5,
     });
+  }
+
+  dropPickup(kind, pos, respawn = 16) {
+    this._makePickup(kind, pos.clone(), respawn);
   }
 
   _buildRain() {
@@ -968,6 +982,216 @@ export class World {
     torch(-8, 4.4, -7); torch(8, 4.4, -2);
     torch(0, 7.2, -10.5);
   }
+
+  _buildHarbor() {
+    const shade = this.art ? 0.32 : 1;
+    const quayMat = makeToonMaterial({ color: 0xffffff, map: this.floorTex, shade });
+    quayMat.userData.tile = TILE.floor;
+    const stoneMat = makeToonMaterial({ color: 0xffffff, map: this.wallTex, shade });
+    stoneMat.userData.tile = TILE.wall;
+    this.woodMap = this.woodMap || woodPlankTex();
+    const woodMat = makeToonMaterial({ color: 0xffffff, map: this.woodMap, shade: this.art ? 0.45 : 1 });
+    woodMat.userData.tile = TILE.wood;
+    this._mats.harborQuay = quayMat;
+    this._mats.harborStone = stoneMat;
+    this._mats.harborWood = woodMat;
+    const dark = makeToonMaterial({ color: 0x1a1a1c });
+    const trim = makeToonMaterial({ color: 0x101012 });
+    const rust = makeToonMaterial({ color: 0x2a2a2e });
+
+    // Storm sky placeholder (replaced by the storm panorama in applyArt)
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(90, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x07080c, side: THREE.BackSide, fog: false })
+    );
+    this.group.add(sky);
+    this._sky = sky;
+
+    // Black water (visual only — falling in triggers the usual respawn rule)
+    const waterMat = new THREE.MeshBasicMaterial({ color: 0x020206, fog: true });
+    const water = new THREE.Mesh(new THREE.CircleGeometry(48, 32), waterMat);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -3.4;
+    this.group.add(water);
+    // faint foam rings around the docks
+    const foamMat = new THREE.MeshBasicMaterial({
+      color: 0x9aa0aa, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide,
+    });
+    for (const [x, z, r] of [[0, 0, 9.2], [0, 16.5, 7], [-14, 0, 5.5], [14, 0, 5.5], [0, -14, 5], [0, -21, 6]]) {
+      const foam = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.35, 28), foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.position.set(x, -3.25, z);
+      this.group.add(foam);
+    }
+
+    const pier = (x, y, z, sx, sz, mat = woodMat, sy = 0.45) => {
+      this._box(x, y, z, sx, sy, sz, mat);
+      this._safe(x, y + sy / 2, z);
+    };
+
+    // Central cobble quay — boss merge floor
+    pier(0, -0.22, 0, 16.5, 16.5, quayMat, 0.5);
+    // Low stone rim (visual, no collision so movement stays clean)
+    for (const [x, z, sx, sz] of [
+      [0, 8.15, 16.5, 0.35], [0, -8.15, 16.5, 0.35],
+      [8.15, 0, 0.35, 16.5], [-8.15, 0, 0.35, 16.5],
+    ]) this._box(x, 0.22, z, sx, 0.28, sz, stoneMat, false);
+
+    // South spawn dock
+    pier(0, -0.22, 16.6, 14, 8.4, woodMat, 0.5);
+    // Connectors
+    pier(0, -0.22, 9.4, 5.2, 3.2, woodMat, 0.5);
+    pier(-14.2, -0.22, 0, 8.2, 12.5, woodMat, 0.5);
+    pier(14.2, -0.22, 0, 8.2, 12.5, woodMat, 0.5);
+    pier(0, -0.22, -13.8, 6.5, 7.2, woodMat, 0.5);
+    pier(-8.2, -0.22, 0, 2.4, 4.2, woodMat, 0.5);
+    pier(8.2, -0.22, 0, 2.4, 4.2, woodMat, 0.5);
+
+    // Pilings under the docks
+    const piling = (x, z) => {
+      this._box(x, -1.7, z, 0.35, 3.0, 0.35, rust, false);
+    };
+    for (const [x, z] of [
+      [-6.5, 20], [6.5, 20], [-6.5, 13], [6.5, 13],
+      [-17.8, 5.5], [-17.8, -5.5], [17.8, 5.5], [17.8, -5.5],
+      [-3, -16.8], [3, -16.8], [-7, 8], [7, 8],
+    ]) piling(x, z);
+
+    // Moored ship (north) — walkable deck
+    const ship = (cx, cz, rotY, walk) => {
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz);
+      g.rotation.y = rotY;
+      const hullMat = makeToonMaterial({ color: 0x141416 });
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.6, 14.5), hullMat);
+      hull.position.y = -0.9;
+      addHullOutline(hull, 0.06);
+      g.add(hull);
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.4, 4), hullMat);
+      bow.rotation.x = -Math.PI / 2;
+      bow.position.set(0, -0.7, -8.4);
+      g.add(bow);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.22, 13.2), woodMat);
+      deck.position.y = 0.52;
+      g.add(deck);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.0, 3.6), rust);
+      cabin.position.set(0, 1.6, 3.2);
+      addHullOutline(cabin, 0.05);
+      g.add(cabin);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 8.5, 6), trim);
+      mast.position.set(0, 4.8, -1.2);
+      g.add(mast);
+      const yard = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.1, 0.12), trim);
+      yard.position.set(0, 7.2, -1.2);
+      g.add(yard);
+      // red / blue running lights
+      const port = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xe10600, toneMapped: false }));
+      port.position.set(-2.6, 0.7, 5.5);
+      const stbd = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x1ea0ff, toneMapped: false }));
+      stbd.position.set(2.6, 0.7, 5.5);
+      g.add(port, stbd);
+      this.group.add(g);
+      if (walk) {
+        // World-space deck collision (ships face -Z when rotY = 0)
+        const c = Math.cos(rotY), s = Math.sin(rotY);
+        const wx = (lx, lz) => cx + lx * c + lz * s;
+        const wz = (lx, lz) => cz - lx * s + lz * c;
+        this.boxes.push({
+          min: new THREE.Vector3(cx - 2.5, 0.35, cz - 6.4),
+          max: new THREE.Vector3(cx + 2.5, 0.68, cz + 6.4),
+        });
+        this._safe(cx, 0.68, cz);
+        this._safe(cx, 0.68, cz - 4);
+      }
+    };
+    ship(0, -21.5, 0, true);
+    ship(19.5, -12.5, Math.PI * 0.55, false);
+    // Gangplank to the north ship
+    this._makeRamp(-1.2, 1.2, -17.2, -21.0, 0.05, 0.68, 'z', -1, woodMat);
+
+    // Cranes
+    const crane = (x, z, yaw, accent) => {
+      this._box(x, 4.2, z, 0.7, 8.4, 0.7, rust);
+      const boom = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 8.5), rust);
+      boom.position.set(x, 8.2, z);
+      boom.rotation.y = yaw;
+      boom.rotation.x = -0.28;
+      const d = new THREE.Vector3(0, 0, -4.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      boom.position.add(d.clone().multiplyScalar(0.15));
+      this.group.add(boom);
+      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.7, 0.22), trim);
+      const tip = new THREE.Vector3(x, 5.6, z).add(new THREE.Vector3(0, 0, -6.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw));
+      hook.position.copy(tip);
+      this.group.add(hook);
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.8, 4), trim);
+      cable.position.set(tip.x, tip.y + 1.5, tip.z);
+      this.group.add(cable);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6),
+        new THREE.MeshBasicMaterial({ color: accent, toneMapped: false }));
+      lamp.position.set(x, 8.5, z);
+      this.group.add(lamp);
+    };
+    crane(-15.5, 6.2, Math.PI * 0.35, 0x1ea0ff);
+    crane(15.5, -5.5, -Math.PI * 0.6, 0xe10600);
+
+    // Crate stacks (cover for the fire sweep)
+    const crate = (x, z, sx, sy, sz) => this._box(x, sy / 2, z, sx, sy, sz, dark);
+    crate(-6.2, 5.6, 1.7, 1.7, 1.7);
+    crate(-6.0, 7.0, 1.4, 2.4, 1.4);
+    crate(6.3, 5.8, 1.8, 1.6, 1.8);
+    crate(6.1, 7.2, 1.3, 2.6, 1.3);
+    crate(-6.2, -5.8, 1.8, 1.8, 1.6);
+    crate(-5.9, -7.1, 1.3, 2.5, 1.4);
+    crate(6.2, -5.6, 1.7, 1.7, 1.7);
+    crate(6.0, -7.0, 1.3, 2.4, 1.3);
+    crate(-14.2, 4.2, 1.6, 1.4, 1.6);
+    crate(14.2, 4.0, 1.6, 1.5, 1.6);
+    crate(-4.2, 16.5, 1.5, 1.3, 1.5);
+    crate(4.4, 16.2, 1.4, 1.2, 1.4);
+    crate(-2.4, -13.5, 1.5, 1.5, 1.4);
+
+    // Lanterns — red / blue accents along the docks
+    const lantern = (x, y, z, color) => {
+      this._box(x, y - 0.5, z, 0.14, 1.3, 0.14, trim, false);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6),
+        new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+      bulb.position.set(x, y + 0.2, z);
+      this.group.add(bulb);
+    };
+    const red = 0xe10600, blue = 0x1ea0ff;
+    lantern(-7.4, 1.8, 20.2, red); lantern(7.4, 1.8, 20.2, blue);
+    lantern(-7.4, 1.8, 13.2, blue); lantern(7.4, 1.8, 13.2, red);
+    lantern(-17.8, 1.8, 5.6, red); lantern(-17.8, 1.8, -5.6, blue);
+    lantern(17.8, 1.8, 5.6, blue); lantern(17.8, 1.8, -5.6, red);
+    lantern(-3.4, 1.8, -16.6, red); lantern(3.4, 1.8, -16.6, blue);
+    lantern(-8.0, 1.8, 8.0, blue); lantern(8.0, 1.8, 8.0, red);
+    lantern(-8.0, 1.8, -8.0, red); lantern(8.0, 1.8, -8.0, blue);
+
+    // Jump pads — one up onto the ship, one across the west dock
+    this._makePad(new THREE.Vector3(0, 0.08, 18.5), new THREE.Vector3(0, 11.5, -14));
+    this._makePad(new THREE.Vector3(-14.2, 0.08, 4.5), new THREE.Vector3(8, 10.5, -8));
+
+    // Coins
+    this._safe(0, 0, 16.5);
+    this._makePickup('bork', new THREE.Vector3(0, 0.4, 16.5), 16);
+    this._makePickup('bork', new THREE.Vector3(-6.8, 0.4, 0), 14);
+    this._makePickup('bork', new THREE.Vector3(6.8, 0.4, 0), 14);
+    this._makePickup('bork', new THREE.Vector3(0, 0.95, -21.5), 16);
+    this._makePickup('ethereal', new THREE.Vector3(-14.2, 0.4, 0), 18);
+    this._makePickup('ethereal', new THREE.Vector3(4.5, 0.4, 16.0), 18);
+    this._makePickup('soul', new THREE.Vector3(14.2, 0.4, 0), 18);
+    this._makePickup('soul', new THREE.Vector3(-4.5, 0.4, 16.0), 18);
+    this._makePickup('xrip', new THREE.Vector3(0, 0.4, -13.8), 22);
+    this._makePickup('butcoin', new THREE.Vector3(-14.2, 0.4, -4.5), 90);
+
+    this._safe(0, 0, 0);
+    this._safe(-14.2, 0, 0);
+    this._safe(14.2, 0, 0);
+    this._safe(0, 0, -13.8);
+  }
+
 
 }
 

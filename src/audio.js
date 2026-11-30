@@ -259,6 +259,37 @@ export const sfx = {
   lgStop() { stopLightningLoop(); },
   gate() { tone(80, 0.5, 'sine', 0.18, 40); tone(180, 0.35, 'triangle', 0.1, 60); noise(0.4, 0.25, 200, 0.4); },
   coin() { tone(520, 0.08, 'square', 0.12, 800); tone(780, 0.1, 'square', 0.12, 1100); tone(1040, 0.16, 'square', 0.1, 1400); },
+  roar() {
+    noise(0.7, 0.55, 70, 0.35);
+    tone(70, 0.55, 'sawtooth', 0.22, 30);
+    tone(48, 0.7, 'sine', 0.18, 22);
+    tone(110, 0.35, 'triangle', 0.1, 40);
+  },
+  coreBreak() {
+    noise(0.28, 0.45, 500, 0.5);
+    tone(280, 0.18, 'square', 0.14, 120);
+    tone(880, 0.12, 'triangle', 0.1, 400);
+  },
+  slam() {
+    noise(0.4, 0.6, 80, 0.35);
+    tone(50, 0.3, 'sine', 0.22, 24);
+    noise(0.16, 0.3, 400, 0.5);
+  },
+  fireBreath() {
+    noise(0.55, 0.5, 300, 0.4);
+    noise(0.4, 0.28, 1200, 0.7);
+    tone(160, 0.3, 'sawtooth', 0.1, 50);
+  },
+  merge() {
+    tone(80, 0.6, 'sine', 0.18, 40);
+    tone(180, 0.5, 'triangle', 0.12, 90);
+    noise(0.5, 0.3, 200, 0.4);
+  },
+  win() {
+    tone(330, 0.18, 'square', 0.12, 400);
+    tone(440, 0.2, 'square', 0.12, 600);
+    tone(660, 0.35, 'triangle', 0.14, 900);
+  },
 };
 
 export function isAudioStarted() { return started; }

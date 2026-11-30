@@ -654,7 +654,7 @@ async function withPage(fn) {
   });
 
 
-  // Campaign: real courtyard waves, then the gate, cave, and continued panel.
+  // Campaign: real courtyard waves, then the gate, cave, and THE HARBOR transition panel.
   await withPage(async (page, errs) => {
     await page.click('#title');
     await sleep(400);
@@ -747,14 +747,14 @@ async function withPage(fn) {
     // cave waves: speed through with clearWave after we have arrived for real
     for (let i = 0; i < 6; i++) {
       s = await st(page);
-      if (s.mode === 'continued' || s.phase === 'done') break;
+      if (s.mode === 'trans' || s.phase === 'trans' || s.mode === 'win') break;
       await page.evaluate(() => __dbg.clearWave());
       await sleep(1800);
     }
     s = await st(page);
-    if (s.mode === 'continued') pass('continued', 'harbor panel');
-    else fail('continued', JSON.stringify({ mode: s.mode, phase: s.phase, wave: s.wave, remain: s.remain }));
-    await snap(page, '25-continued');
+    if (s.mode === 'trans') pass('harbor-panel', 'THE HARBOR');
+    else fail('harbor-panel', JSON.stringify({ mode: s.mode, phase: s.phase, wave: s.wave, remain: s.remain }));
+    await snap(page, '25-harbor-panel');
 
     if (errs.length) fail('campaign-console', errs.join(' | '));
     else pass('campaign-console', 'no errors');

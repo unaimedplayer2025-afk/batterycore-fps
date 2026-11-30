@@ -1,11 +1,12 @@
 // Sub7 / John environment art: textures, UVs, and panorama skies.
 import * as THREE from 'three';
-import { lightU } from './comic.js?v=title2';
+import { lightU } from './comic.js?v=finale';
 
 export const TILE = {
   wall: 4.0,
-  floor: 3.6,
+  floor: 1.8,
   cave: 4.5,
+  wood: 2.2,
 };
 
 export function applyBoxUVs(geo, sx, sy, sz, tile = 4) {
@@ -58,11 +59,11 @@ function loadTex(loader, url, wrap) {
 export async function loadArtTextures() {
   const loader = new THREE.TextureLoader();
   const [wallCastle, wallCave, floorCobble, skyStorm, skyCave] = await Promise.all([
-    loadTex(loader, 'assets/art/wall_castle_stone.webp?v=title2', true),
-    loadTex(loader, 'assets/art/wall_crystal_cave.webp?v=title2', true),
-    loadTex(loader, 'assets/art/floor_wet_cobblestone.webp?v=title2', true),
-    loadTex(loader, 'assets/art/sky_storm_castle.webp?v=title2', false),
-    loadTex(loader, 'assets/art/sky_cave_ceiling.webp?v=title2', false),
+    loadTex(loader, 'assets/art/wall_castle_stone.webp?v=finale', true),
+    loadTex(loader, 'assets/art/wall_crystal_cave.webp?v=finale', true),
+    loadTex(loader, 'assets/art/floor_wet_cobblestone.webp?v=finale', true),
+    loadTex(loader, 'assets/art/sky_storm_castle.webp?v=finale', false),
+    loadTex(loader, 'assets/art/sky_cave_ceiling.webp?v=finale', false),
   ]);
   return { wallCastle, wallCave, floorCobble, skyStorm, skyCave };
 }

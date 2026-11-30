@@ -83,7 +83,7 @@
   .screen.framed::after{
     content:"";
     position:absolute;inset:0;
-    background:url("./assets/art/hud_frame.webp?v=title2") center / 100% 100% no-repeat;
+    background:url("./assets/art/hud_frame.webp?v=finale") center / 100% 100% no-repeat;
     pointer-events:none;
     z-index:1;
   }
@@ -100,6 +100,10 @@
     pointer-events:auto;
     touch-action:manipulation;
   }
+  #title.splash.off{
+    display:none !important;
+    pointer-events:none;
+  }
   #title.splash::after{content:none}
   #title .title-bg,
   #title .title-picture,
@@ -109,8 +113,8 @@
   }
   #title .title-bg{
     position:absolute;inset:0;
-    background:#000 url("./assets/art/title-blur.jpg?v=title2") center / cover no-repeat;
-    background-image:image-set(url("./assets/art/title-blur.webp?v=title2") type("image/webp"), url("./assets/art/title-blur.jpg?v=title2") type("image/jpeg"));
+    background:#000 url("./assets/art/title-blur.jpg?v=finale") center / cover no-repeat;
+    background-image:image-set(url("./assets/art/title-blur.webp?v=finale") type("image/webp"), url("./assets/art/title-blur.jpg?v=finale") type("image/jpeg"));
     background-size:cover;
     background-position:center;
     z-index:0;
@@ -172,8 +176,20 @@
     text-shadow:4px 4px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;
     opacity:0;pointer-events:none;transition:opacity .15s;z-index:4}
   #toast.on{opacity:1}
+
+  #bossHud{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:min(520px,70vw);
+    text-align:center;opacity:0;pointer-events:none;z-index:4}
+  #bossHud.on{opacity:1}
+  #bossLbl{color:#e10600;letter-spacing:.28em;font-size:13px;margin-bottom:3px;text-shadow:0 2px 0 #000}
+  #bossBar{height:18px;border-color:#e10600;margin-bottom:4px}
+  #bossBar>i{background:#e10600}
+  #bossSub{font-size:12px;letter-spacing:.2em;color:#1ea0ff;text-shadow:0 1px 0 #000}
+  #hud.boss #obj{top:86px}
+  .credits{margin-top:22px;text-align:left;font-size:13px;line-height:1.7;letter-spacing:.12em;
+    color:#ddd;padding:14px 20px;background:#0a0a0a;border:3px solid #f2f2f0;max-width:520px}
+  .credits b{color:#1ea0ff;display:inline-block;min-width:132px}
 </style>
-<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js?v=title2", "three/addons/": "./vendor/three/addons/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js?v=finale", "three/addons/": "./vendor/three/addons/" } }</script>
 </head>
 <body class="menu">
 <canvas id="c"></canvas>
@@ -195,6 +211,11 @@
     <div id="wvLbl">WAVE 1/3</div>
   </div>
   <div id="obj">WAVE 1/3  –  KILL 4 BOTS</div>
+  <div id="bossHud">
+    <div id="bossLbl">DRAGON</div>
+    <div class="bar" id="bossBar"><i></i></div>
+    <div id="bossSub">CORES 4/4</div>
+  </div>
   <div id="mark"></div>
   <div id="cross"><b></b></div>
   <div id="charge"><i></i></div>
@@ -205,8 +226,8 @@
 <div class="screen splash" id="title">
   <div class="title-bg" aria-hidden="true"></div>
   <picture class="title-picture">
-    <source srcset="./assets/art/title.webp?v=title2" type="image/webp">
-    <img class="title-art" src="./assets/art/title.jpg?v=title2" alt="BATTERYCORE FPS — Stop the Swarm">
+    <source srcset="./assets/art/title.webp?v=finale" type="image/webp">
+    <img class="title-art" src="./assets/art/title.jpg?v=finale" alt="BATTERYCORE FPS — Stop the Swarm">
   </picture>
   <div class="press title-start">CLICK TO START</div>
 </div>
@@ -219,16 +240,31 @@
   <div class="sub" id="deadSub">THE SWARM TAKES THE COURTYARD</div>
   <div class="press">CLICK TO RESTART</div>
 </div>
-<div class="screen framed off" id="cont">
+<div class="screen framed off" id="trans">
   <div class="panel" style="padding:36px 48px;max-width:720px">
-    <div class="endTitle win">TO BE CONTINUED</div>
-    <div class="sub" style="color:#1ea0ff;margin-top:18px;font-size:clamp(18px,3vw,32px)">THE HARBOR</div>
-    <div class="sub" style="margin-top:22px;color:#aaa;letter-spacing:.16em;font-size:14px">THE DRAGON WAITS BEYOND THE STORM</div>
+    <div class="endTitle win">THE HARBOR</div>
+    <div class="sub" style="margin-top:18px;color:#ddd;letter-spacing:.16em;font-size:clamp(14px,2vw,18px)">THE SWARM FLEES INTO THE STORM</div>
+    <div class="sub" style="margin-top:14px;color:#aaa;letter-spacing:.16em;font-size:14px">CLICK TO FOLLOW</div>
   </div>
-  <div class="press">CLICK TO RETURN</div>
+  <div class="press">CLICK TO CONTINUE</div>
+</div>
+<div class="screen framed off" id="win">
+  <div class="panel" style="padding:28px 36px;max-width:760px">
+    <div class="endTitle win">THE SWARM IS BROKEN</div>
+    <div class="sub" style="margin-top:12px;color:#ddd">THE DRAGON FALLS. THE HARBOR IS QUIET.</div>
+    <div class="credits">
+      <div><b>Concept / title</b> John Scotto</div>
+      <div><b>Environment art</b> sub7</div>
+      <div><b>Music</b> John Scotto</div>
+      <div><b>Engine</b> Three.js r170 (MIT)</div>
+      <div><b>Launcher mesh</b> Quaternius (CC0)</div>
+      <div><b>SFX / remaining art</b> original / generated (CC0 sources)</div>
+    </div>
+  </div>
+  <div class="press">PLAY AGAIN</div>
 </div>
 <div id="mute">M SOUND ON</div>
 <div id="fps"></div>
-<script type="module" src="./src/main.js?v=title2"></script>
+<script type="module" src="./src/main.js?v=finale"></script>
 </body>
 </html>

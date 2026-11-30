@@ -3,8 +3,6 @@
 A browser first-person shooter with a Quake 3 feel and a Sin City comic-book look.
 You are the lead Battery Knight. SpaceNet's spider bots are swarming to merge into the dragon. Stop them before they do.
 
-This document is the approved plan, scoped by phase. Phase 1 is the only built slice right now: one playable courtyard so the look and feel can be judged before more arenas, weapons, or the boss are added.
-
 ## Look
 
 A graphic-novel style throughout, not painted realism and not smooth PBR.
@@ -24,28 +22,24 @@ Quake 3 speed. Fast running and strafing, jump pads, air control, and bunny-hop 
 1. Rocket launcher (key 1, starting weapon) — slow visible rockets, splash damage, knockback, and rocket jumps.
 2. Lightning sword (key 2) — fast melee slash with a white ink arc; hold fire for a charged lunge.
 3. Lightning gun (key 3) — Quake 3-style hold-to-fire hitscan beam (~19 m), jagged electric blue-white bolt, impact sparks, drains SOUL cells.
-4. Overcharge (later) — meter blast that fries nearby bots.
-
-Phase 1 ships the launcher, the sword, and the lightning gun. The launcher viewmodel is a restyled CC0 mesh; the sword and lightning gun are original.
-
 
 ## Enemies
 
-Low-poly spider bots: low-slung metal bodies, red glowing eyes, and 8 jointed legs (2 segments each) with a procedural alternating-tetrapod gait. They skitter in quick bursts, freeze, strafe, turn in place, then crouch and pounce. Armored bots move heavier and slower. On death they burst into black ink and a few red sparks.
+Low-poly spider bots: low-slung metal bodies, red glowing eyes, and 8 jointed legs with a procedural alternating-tetrapod gait. Armored bots move heavier and slower. On death they burst into black ink and a few red sparks.
 
-**SWARM meter:** bots that stay alive too long slowly fill it; kills drain it. When it runs high, a warning reads THE SWARM GROWS. The dragon transformation is not in Phase 1.
+After the harbor's third wave, remaining bots stream to the quay and merge into the spider-dragon (black segmented body, glowing blue cores, red eyes, spider legs, serpent neck). Four body cores must be destroyed, then the head core is exposed for the kill. The dragon telegraphs a fire sweep (jump or take cover), a leg slam with a shockwave (jump it), and summons small spiders. Health coins drop when a core breaks.
 
 ## Arenas
 
 Compact Quake-style loops, not big realistic spaces.
 
-1. **Phase 1 — Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, spinning parody-coin pickups on bobbing pads: BORK (health), ETHE-REAL (rockets), SOUL (cells), XRIP (armor), and a rare gold BUTCOIN (full refill and a short overcharge). Designs riff on DOGE, ETH, SOL, XRP, and BTC without using the real logos.
-2. Later — crystal cave with bridges.
-3. Later — stormy harbor with docks and ships.
+1. **Rainy gothic courtyard.** Ramps, a raised walkway, two jump pads, pillars, hanging cross banners, parody-coin pickups. Three waves, then a gate into the cave.
+2. **Crystal cave.** Bridges, platforms, armored bots. Three waves, then a transition panel into the harbor.
+3. **Stormy harbor.** Wooden piers over black water, a cobble quay, crates, cranes, lanterns, moored ships, and a storm sky. Three mixed waves, then the dragon.
 
-## Dragon boss (later)
+Falling below the lowest walkable surface, or out of bounds, respawns the player on the nearest safe platform with 20 damage (HP floored at 1). Bots that fall die and count toward the wave. Dying in the harbor or during the boss restarts at that arena, not the courtyard.
 
-After the harbor, the swarm merges in a comic-style transition. Fire sweeps to rocket-jump over, glowing weak points, and bot waves. This is expected to be the roughest part.
+Debug: `?lvl=harbor` and `?lvl=boss` jump to those encounters after the title click.
 
 ## Audio
 
@@ -54,15 +48,5 @@ Background music is a single track provided by John, looped quietly under the SF
 ## What this will not be
 
 - It will not look like John's paintings. It will look like a 3D game wearing a Sin City filter.
-- Bots will not be as ornate as the painted orbs.
-- There is no story mode and, in Phase 1, no dragon.
+- Bots and the dragon will not be as ornate as the painted references.
 - Synthesized sound effects are simple.
-
-## Build order
-
-1. Playable courtyard (3 waves) that opens a gate into the crystal cave (3 waves, then a "To be continued — The Harbor" panel). **You are here.**
-2. Harbor arena (and remaining weapons).
-3. Dragon boss and the swarm-to-dragon transition.
-
-
-Falling below the lowest walkable surface, or out of bounds, respawns the player on the nearest safe platform with 20 damage (HP floored at 1). Bots that fall die and count toward the wave.

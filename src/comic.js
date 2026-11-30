@@ -498,3 +498,42 @@ export class ComicComposer {
     if (this.dataRT) this.dataRT.dispose();
   }
 }
+
+export function woodPlankTex() {
+  return makeCanvasTexture(512, (ctx, s) => {
+    // Desaturated gray-brown planks so the harbor stays in the ink palette.
+    ctx.fillStyle = '#1a1612';
+    ctx.fillRect(0, 0, s, s);
+    const rnd = (a) => Math.random() * a;
+    const plankW = 42;
+    for (let x = 0; x < s; x += plankW) {
+      const g = 48 + (rnd(36) | 0);
+      const r = g + 8, b = g - 6;
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x + 1, 0, plankW - 3, s);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(x, 0, 2, s);
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.fillRect(x + 3, 0, 2, s);
+      for (let i = 0; i < 9; i++) {
+        ctx.strokeStyle = `rgba(0,0,0,${0.08 + rnd(0.12)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const y0 = rnd(s);
+        ctx.moveTo(x + 4 + rnd(plankW - 10), y0);
+        ctx.bezierCurveTo(
+          x + 8 + rnd(12), y0 + 40 + rnd(40),
+          x + 6 + rnd(16), y0 + 90 + rnd(50),
+          x + 5 + rnd(plankW - 12), y0 + 140 + rnd(60)
+        );
+        ctx.stroke();
+      }
+      // end joints
+      for (let y = 20 + rnd(80); y < s; y += 90 + rnd(50)) {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(x + 1, y, plankW - 3, 3);
+      }
+    }
+  });
+}
+

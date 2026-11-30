@@ -1,7 +1,7 @@
 // Ink bursts, sparks, muzzle puffs, lightning timing, sword arcs.
 import * as THREE from 'three';
-import { makeToonMaterial } from './comic.js?v=title2';
-import { sfx } from './audio.js?v=title2';
+import { makeToonMaterial } from './comic.js?v=finale';
+import { sfx } from './audio.js?v=finale';
 
 export class FX {
   constructor(scene, composer) {
@@ -440,5 +440,50 @@ export class FX {
       b.star.rotation.set(Math.random(), Math.random(), Math.random());
       b.star.scale.setScalar(0.8 + Math.random() * 0.7);
     }
+  }
+
+  shockRing(pos, color = 0xe10600, grow = 12, life = 0.7, start = 0.4) {
+    const geo = new THREE.RingGeometry(0.45, 0.62, 32);
+    const mat = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.copy(pos);
+    mesh.position.y = (pos.y ?? 0) + 0.06;
+    this.scene.add(mesh);
+    this.rings.push({ mesh, life, max: life, start, grow });
+  }
+
+  fireBurst(pos, dir, n = 10) {
+    const d = dir ? dir.clone().normalize() : new THREE.Vector3(0, 0, -1);
+    for (let i = 0; i < n; i++) {
+      const geo = new THREE.SphereGeometry(0.08 + Math.random() * 0.1, 5, 4);
+      const mat = new THREE.MeshBasicMaterial({
+        color: Math.random() < 0.35 ? 0xffffff : 0xe10600,
+        transparent: true, depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(pos);
+      this.scene.add(mesh);
+      const vel = d.clone().multiplyScalar(6 + Math.random() * 8);
+      vel.x += (Math.random() - 0.5) * 5;
+      vel.y += Math.random() * 3 + 0.4;
+      vel.z += (Math.random() - 0.5) * 5;
+      this.parts.push({ mesh, vel, life: 0.28 + Math.random() * 0.22, max: 0.45, base: 1, fade: 1 });
+    }
+  }
+
+  warnDisc(pos, radius = 2.2, color = 0xe10600, life = 0.9) {
+    const geo = new THREE.RingGeometry(Math.max(0.05, radius - 0.18), radius, 28);
+    const mat = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.copy(pos);
+    mesh.position.y += 0.07;
+    this.scene.add(mesh);
+    this.rings.push({ mesh, life, max: life, start: radius, grow: 0.15 });
   }
 }

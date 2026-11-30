@@ -1,7 +1,7 @@
 // Spider bots: low-slung body, 8 jointed legs, skittering tetrapod gait.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline } from './comic.js?v=title2';
-import { sfx } from './audio.js?v=title2';
+import { makeToonMaterial, addHullOutline } from './comic.js?v=finale';
+import { sfx } from './audio.js?v=finale';
 
 const STAND_H = 0.22; // body-center height above the floor (low-slung)
 const _tmpV = new THREE.Vector3();
@@ -115,6 +115,9 @@ export class Bot {
   constructor(pos, scale, scene, opts = {}) {
     this.armored = !!opts.armored;
     this.easy = !!opts.easy;
+    this.merge = !!opts.merge;
+    this.mergeTarget = opts.mergeTarget || null;
+    this.summoned = !!opts.summoned;
     if (this.armored) scale = Math.max(scale, 1.55);
     this.mesh = makeBotMesh(scale);
     if (this.armored) {
@@ -151,7 +154,7 @@ export class Bot {
     this.scale = scale;
     this.pos = this.mesh.position;
     this.vel = new THREE.Vector3();
-    this.hp = this.armored ? 90 : (this.easy ? 20 : (scale > 1.15 ? 48 : 32));
+    this.hp = opts.hp != null ? opts.hp : (this.armored ? 90 : (this.easy ? 20 : (scale > 1.15 ? 48 : 32)));
     this.maxHp = this.hp;
     this.alive = true;
     this.aliveTime = 0;
@@ -177,7 +180,7 @@ export class Bot {
   get position() { return this.pos; }
 
   hurt(dmg, dir, knock) {
-    if (!this.alive) return;
+    if (!this.alive || this.merge) return;
     this.hp -= dmg;
     this.flash = 0.12;
     if (dir && knock) {
@@ -287,7 +290,7 @@ export class Bot {
     }
     if (hasGround && !airborne) this.airTime = 0;
     else this.airTime = (this.airTime || 0) + dt;
-    if (world.isVoid?.(this.pos, this.airTime) || this.pos.y < (world.fallY ?? -20) + 2) {
+    if (!this.merge && (world.isVoid?.(this.pos, this.airTime) || this.pos.y < (world.fallY ?? -20) + 2)) {
       this.alive = false;
       return;
     }
@@ -295,6 +298,26 @@ export class Bot {
     if (moved < 0.15 * dt * 10) this.stuckT += dt;
     else this.stuckT = Math.max(0, this.stuckT - dt * 0.5);
     this._last.copy(this.pos);
+
+    if (this.merge) {
+      const t = this.mergeTarget || new THREE.Vector3(0, 0, 0);
+      const dx = t.x - this.pos.x, dz = t.z - this.pos.z;
+      const dist = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      this._face(yaw, 8, dt);
+      this.mesh.rotation.y = this.faceYaw;
+      if (dist > 1.1) {
+        this.vel.x = (dx / dist) * this.speed;
+        this.vel.z = (dz / dist) * this.speed;
+        this.state = 'burst';
+      } else {
+        this.vel.x = this.vel.z = 0;
+        this.mergeArrived = true;
+        this.state = 'stop';
+      }
+      this._animateLegs(dt, airborne, stand, false, false);
+      return;
+    }
 
     let crouched = false;
     let leaping = this.state === 'leap';
@@ -438,6 +461,11 @@ const WAVE_TABLE = {
     { n: 6, big: 0, armored: 1 },
     { n: 7, big: 1, armored: 2 },
   ],
+  harbor: [
+    { n: 6, big: 0, armored: 1 },
+    { n: 7, big: 1, armored: 2 },
+    { n: 8, big: 1, armored: 3 },
+  ],
 };
 
 export class Swarm {
@@ -515,10 +543,10 @@ export class Swarm {
   remaining() { return this.bots.filter((b) => b.alive).length; }
 
   _spawnSpots() {
-    if (this.arena === 'cave') {
+    if (this.arena === 'cave' || this.arena === 'harbor') {
       const spots = this.world.safeSpots && this.world.safeSpots.length
         ? this.world.safeSpots.map((s) => s.clone())
-        : [new THREE.Vector3(0, 2.2, 3)];
+        : [new THREE.Vector3(0, 0.2, 8)];
       return spots;
     }
     const e = 16.2;
@@ -536,6 +564,7 @@ export class Swarm {
 
   // Soft-lock: teleport a straggler near the player, or finish it off if it stays stuck.
   _unstuck(b, player) {
+    if (b.merge) return;
     const dist = Math.hypot(b.pos.x - player.pos.x, b.pos.z - player.pos.z);
     const far = dist > 18 || b.pos.y < (this.world.fallY ?? -20) + 3;
     if ((b.aliveTime > 22 && (far || b.stuckT > 6)) || (b.stuckT > 10 && b.aliveTime > 12)) {
@@ -649,6 +678,40 @@ export class Swarm {
       }
     }
     return bot ? { dist: best, bot, point } : null;
+  }
+
+  spawnMerge(n = 8, target = new THREE.Vector3(0, 0, 0)) {
+    const spots = this._spawnSpots();
+    for (let i = 0; i < n; i++) {
+      const s = spots[i % spots.length].clone();
+      s.x += (Math.random() - 0.5) * 2.4;
+      s.z += (Math.random() - 0.5) * 2.4;
+      const bot = new Bot(s, 1, this.scene, { merge: true, mergeTarget: target.clone(), easy: true });
+      const gh = this.world.groundAt(s.x, s.z, (s.y || 0) + 1.5, 2.5);
+      bot.pos.y = (gh > -Infinity ? gh : 0) + 0.22;
+      bot.speed = 5.5;
+      this.bots.push(bot);
+    }
+  }
+
+  spawnAdds(spots, opts = {}) {
+    for (const s of spots) {
+      const bot = new Bot(s.clone(), opts.scale || 0.8, this.scene, {
+        summoned: true, hp: opts.hp != null ? opts.hp : 18, easy: true,
+      });
+      const gh = this.world.groundAt(s.x, s.z, (s.y || 0) + 1.5, 2.5);
+      bot.pos.y = (gh > -Infinity ? gh : 0) + 0.22 * bot.scale;
+      this.bots.push(bot);
+    }
+  }
+
+  clearMerge() {
+    const keep = [];
+    for (const b of this.bots) {
+      if (b.merge) { b.alive = false; b.dispose(); }
+      else keep.push(b);
+    }
+    this.bots = keep;
   }
 
   snapshot() {

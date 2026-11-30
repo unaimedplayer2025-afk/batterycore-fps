@@ -1,6 +1,6 @@
 # BATTERYCORE FPS — TODO
 
-## Phase 1 — Courtyard vertical slice (CURRENT)
+## Phase 1 — Courtyard vertical slice
 
 - [x] Design doc and this phase list
 - [x] Sin City look: toon shading, ink outlines (depth + normals Sobel), color isolation, rain, lightning silhouettes, paper grain
@@ -26,12 +26,19 @@
 
 ## Phase 3 — Harbor
 
-- [ ] Stormy harbor arena with docks and ships
+- [x] Stormy harbor arena with docks and ships
 - [ ] Raiders with shields
-- [ ] Difficulty curve across the three arenas
+- [x] Difficulty curve across the three arenas
 
 ## Phase 4 — Dragon
 
-- [ ] Swarm-merge comic transition when the meter fills
-- [ ] Dragon boss: fire sweeps, weak points, bot waves
-- [ ] Win / lose screens for a full run
+- [x] Swarm-merge transition after harbor wave 3 (bots stream in and form the dragon)
+- [x] Dragon boss: fire sweeps, leg slam, summons, weak points
+- [x] Victory panel (THE SWARM IS BROKEN), credits, play again
+
+## Done — Harbor, dragon, ending
+
+- [x] Harbor arena, 3 waves, coins, fall respawn
+- [x] Dragon boss with telegraphed attacks and core weak points
+- [x] Checkpoints for harbor and boss; `?lvl=harbor` / `?lvl=boss`
+- [x] Courtyard cobblestone tile scale reduced

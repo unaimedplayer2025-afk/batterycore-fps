@@ -1,8 +1,8 @@
 // Quake-style movement, mouse look, weapons, viewmodels.
 import * as THREE from 'three';
-import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js?v=title2';
-import { sfx } from './audio.js?v=title2';
-import { makeLightningSword, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js?v=title2';
+import { makeToonMaterial, addHullOutline, inkSplatTex } from './comic.js?v=finale';
+import { sfx } from './audio.js?v=finale';
+import { makeLightningSword, makeProceduralLauncher, makeLightningGun, makeRocketMesh } from './weapons.js?v=finale';
 
 const Q = {
   gravity: 26,
@@ -49,6 +49,7 @@ export class Player {
     this.maxCells = 80;
     this.weapon = 1; // 1 rocket, 2 sword, 3 lightning
     this.dead = false;
+    this.frozen = false;
     this.invuln = 0;
 
     this.bob = 0;
@@ -101,6 +102,7 @@ export class Player {
     this.cells = 80;
     this.weapon = 1;
     this.dead = false;
+    this.frozen = false;
     this.invuln = 0.6;
     this.slashT = this.slashCool = this.charge = this.lungeT = this.fireCool = 0;
     this.charging = false;
@@ -240,6 +242,16 @@ export class Player {
   update(dt) {
     if (this.dead) {
       this.landDip += (0.4 - this.landDip) * Math.min(1, dt * 3);
+      this._syncCam();
+      this._animateVM(dt, 0);
+      this._updateBolts(dt);
+      this._updateRockets(dt);
+      return;
+    }
+    if (this.frozen) {
+      this.mouseDown = false;
+      this.wishJump = false;
+      this.stopLightning();
       this._syncCam();
       this._animateVM(dt, 0);
       this._updateBolts(dt);
@@ -820,7 +832,7 @@ export class Player {
 
   snapshot() {
     return {
-      x: this.pos.x, y: this.pos.y, z: this.pos.z,
+      x: this.pos.x, y: this.pos.y, z: this.pos.z, eyeY: this.pos.y + 1.55,
       vx: this.vel.x, vy: this.vel.y, vz: this.vel.z,
       yaw: this.yaw, pitch: this.pitch,
       onGround: this.onGround, hp: this.hp, armor: this.armor,
